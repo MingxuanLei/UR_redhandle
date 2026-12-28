@@ -6,6 +6,7 @@ import re
 import time
 
 import numpy as np
+import handle_multisource as multi
 from scipy.spatial.transform import Rotation
 
 MODE = "static_unloaded"
@@ -111,17 +112,8 @@ def static_summary(meta, t, raw, filtered, aux, components, quality):
                 termination=meta.get("termination"), issues=issues, channels=channels), extra
 
 
-def optional(receiver, method):
-    try:
-        value = np.asarray(getattr(receiver, method)(), dtype=float)
-        if np.isfinite(value).all():
-            return value.tolist()
-    except Exception:
-        pass
-    return None
-
-
-def collect(receiver, *, config, root, stop, abort, feedback, opening, save, notify):
+def collect(receiver, *, config, root, stop, abort, feedback, opening, save, notify,
+            control=None, allowed=lambda: False):
     """Read coherent frames only. Neither owns nor changes any robot session."""
     name = config["name"]
     check_name(name)
@@ -134,14 +126,16 @@ def collect(receiver, *, config, root, stop, abort, feedback, opening, save, not
     folder.mkdir(parents=True, exist_ok=False)
     meta = dict(config, mode=MODE, result="采集中", termination="incomplete",
                 phases={"0":"静止空载"}, sent=0, wrench_order="Fx Fy Fz (N), Mx My Mz (Nm)",
-                pose_order="x y z (m), rx ry rz (rad)", payload=dict(
-                    mass_kg=optional(receiver, "getPayload"), cog_m=optional(receiver, "getPayloadCog")))
+                pose_order="x y z (m), rx ry rz (rad)")
+    multi.tool_info(meta, receiver, control)
     rows = []
     save(folder, meta, rows)
     notify("folder", str(folder))
     start = fresh = time.monotonic()
     elapsed = 0.
     previous = None
+    stationary_since = None
+    sampler = multi.StaticTorque(control, receiver, meta, start, stop, abort, allowed)
     try:
         while not stop.is_set():
             if abort.is_set():
@@ -161,18 +155,29 @@ def collect(receiver, *, config, root, stop, abort, feedback, opening, save, not
                     raise RuntimeError("机器人反馈存在无效值。")
                 if previous is not None and stamp - previous > 1:
                     raise RuntimeError("控制器反馈中断超过 1 秒。")
+                if previous is not None and stamp-previous > .05:
+                    stationary_since = sampler.latest = None
                 previous, fresh = stamp, now
                 gap = opening()
                 row = dict(host_s=now-start, robot_s=stamp, phase=0, q_rad=q, qd_rad_s=qd,
                            tcp=tcp, tcp_speed=speed, wrench=wrench,
                            opening=gap if gap is not None and 0 <= gap <= 1 else np.nan)
+                row.update(multi.supplement(receiver, stamp))
                 rows.append(row)
+                if (max(map(abs, qd)) <= QD_LIMIT and np.linalg.norm(speed[:3]) <= .001
+                        and np.linalg.norm(speed[3:]) <= .01):
+                    if stationary_since is None:
+                        stationary_since = stamp
+                    if stamp-stationary_since >= .3:
+                        sampler.latest = now
+                else:
+                    stationary_since = sampler.latest = None
                 elapsed = stamp-rows[0]["robot_s"]
                 if len(rows) % 5 == 1:
                     notify("live", (elapsed, len(rows), row))
                 if elapsed >= duration-1e-7:
                     break
-            stop.wait(.004)
+            time.sleep(.001)  # Avoid coarse timed Event waits on Windows.
         if not rows:
             raise RuntimeError("已停止，未取得有效反馈。")
         meta["termination"] = "manual" if stop.is_set() else "timer"
@@ -181,6 +186,7 @@ def collect(receiver, *, config, root, stop, abort, feedback, opening, save, not
         meta.update(result=f"采集中止，{exc}", termination="interrupted")
         raise
     finally:
+        sampler.close(rows)
         if rows:
             pose, _ = pose_stats(*(np.array([r[k] for r in rows]) for k in
                                    ("tcp","qd_rad_s","opening")), config.get("reference"))

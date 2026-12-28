@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+import handle_multisource as multi
 
 from handle_trial import (read_sample, assess, deviation, pose_matrix, require, save,
                           validate_joint_path, check_tracking, DEFAULT_PERCENT)
@@ -82,6 +83,7 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
                            q_target_rad=q[i],q_rad=actual,qd_rad_s=qd,
                            tcp_target=tcp[i],tcp=pose,wrench=wrench,
                            opening_target=openings[i],opening=opening if opening is not None else np.nan)
+                row.update(multi.supplement(getattr(c.ur, "rtde_r", None), stamp))
                 rows.append(row)
                 send(("sample",row))
         require(valid_opening(opening), "夹爪反馈无效或已过期，请检查夹爪连接。")
@@ -292,6 +294,10 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
         c.check_motion()
         meta["precheck_s"] = time.monotonic()-started
         send(("status",f"预检完成，用时 {meta['precheck_s']:.2f} 秒。"))
+        if logging:
+            multi.tool_info(meta, getattr(c.ur, "rtde_r", None), ctl)
+            guard()
+            c.check_motion()
         if logging and zero_ft:
             from handle_ft_zero import zero_before_recording
             meta["ft_zero"] = zero_before_recording(c, stop, lambda msg: send(("status", msg)))
@@ -360,7 +366,7 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
             meta["result"]=f"到达预测 {goal} 位，保持夹持，请现场核实机构状态。"
         if not auto and follow and follow.wait_operator(capture, len(q)-1, tcp[-1], q[-1]):
             result = ("撤离轨迹已保存" if follow.record_trajectory else
-                      "撤离段仅保存六维力" if logging else "未记录撤离数据")
+                      "撤离段仅保存多源力觉" if logging else "未记录撤离数据")
             meta["result"] = f"人工遥操作已停止，{result}。"
         success = True
         return True

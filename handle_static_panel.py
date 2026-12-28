@@ -38,7 +38,14 @@ def acquire(c, config, root, stop, notify):
         if config.get("zero_ft"):
             from handle_ft_zero import zero_before_recording
             config["ft_zero"] = zero_before_recording(c, stop, lambda msg: notify("zero", msg))
+        control = None if owned else getattr(c.ur, "rtde_c", None)
+
+        def allowed():
+            return (not c.active and not c.saving and c.ur.connected and c.ur.rtde_c is control
+                    and c.ur.rtde_r is receiver and c.ready(c.dashboard.fresh()))
+
         return collect(receiver, config=config, root=root, stop=stop, abort=c.halt,
+                       control=control, allowed=allowed,
                        feedback=feedback, opening=opening, save=save, notify=notify)
     finally:
         if owned:
@@ -135,6 +142,8 @@ class StaticPanel(QGroupBox):
             if zero:
                 text = ("采集前将执行控制器清零" if c.ur.connected else
                         "清零需在第一栏连接 UR5e RTDE，取消清零可只读采集")
+            if c.ur.connected:
+                text += "，停稳后查询补偿关节力矩"
             if w.locked:
                 text = "离线 / 预览模式禁止采集"
             self.hint.setText(text+"。请确认已静止、夹爪空载且无接触。")
@@ -222,3 +231,8 @@ class StaticPanel(QGroupBox):
                 msg += f'  平均姿态差 {pose["reference_error_deg"]:.2f}°'
             t.count.setText(msg)
             self.w.append_log(f"[静止空载] {msg}  {t.folder}")
+            from handle_multisource import receipt
+            self.w.append_log(receipt(value))
+            reason = value.get("torque_query", {}).get("unavailable")
+            if reason:
+                self.w.append_log("补偿关节力矩 · " + reason)

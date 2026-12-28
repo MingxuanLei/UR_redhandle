@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""UR5e 红色手柄工作站 V2.7.2。--offline 开放本地规划和分析，--preview-only 只开放相机预览。"""
+"""UR5e 红色手柄工作站 V2.7.4。--offline 开放本地规划和分析，--preview-only 只开放相机预览。"""
 from __future__ import annotations
 
 import sys
@@ -122,7 +122,7 @@ class Workstation(PVWorkstation):
         if self.offline and not self.locked:
             raise ValueError("离线规划必须禁用真实设备。")
         self.setWindowTitle(
-            "红色手柄工作站  V2.7.2   |   UR5e  ·  D435i"
+            "红色手柄工作站  V2.7.4   |   UR5e  ·  D435i"
             + (
                 "    【离线规划，设备禁用】"
                 if self.offline

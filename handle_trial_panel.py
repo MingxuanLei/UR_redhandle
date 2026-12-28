@@ -1,5 +1,7 @@
 """普通 PV 示教及固定支架双向 规划回放。"""
 import threading
+import json
+from handle_multisource import receipt
 from pathlib import Path
 
 import numpy as np
@@ -9,14 +11,16 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushB
     QCheckBox, QMessageBox, QFileDialog, QLineEdit, QGroupBox, QSpinBox, QDoubleSpinBox)
 from ur_pv import REPLAY_MASTER_PV_VEL_MAX
 from handle_trial import (ROOT, digest, load_candidate, replay_teach, run_trial,
-                          MIN_PERCENT, MAX_PERCENT, DEFAULT_PERCENT, rotation_steps)
+                          MIN_PERCENT, MAX_PERCENT, rotation_steps)
 from handle_plan import display_warnings
 from handle_fusion import KIND, Task, load_task, generate, timing, DT
 from handle_fused_replay import run_fused, START_TOL, valid_opening
 from handle_retreat import FollowSession
 from handle_static_panel import StaticPanel
 from handle_autonomous import (AUTO_KIND, RETREATS, OUTPUT, AutonomousTask, generate_auto,
-                               load_auto, auto_duration, DEFAULT_RETREAT)
+                               load_auto, auto_duration)
+
+GUI_DEFAULT_SPEED_PERCENT = 100
 
 
 class TrialPanel(QWidget):
@@ -62,7 +66,7 @@ class TrialPanel(QWidget):
         self.speed.setRange(MIN_PERCENT,MAX_PERCENT)
         self.speed.setSingleStep(5)
         self.speed.setSuffix(" %")
-        self.speed.setValue(DEFAULT_PERCENT)
+        self.speed.setValue(GUI_DEFAULT_SPEED_PERCENT)
         self.speed.setToolTip("相对原始旋转规划速度，100% 对应原规划时长。仅在启动前设置。")
         speed_row.addWidget(QLabel("旋转速度"))
         speed_row.addWidget(self.speed,1)
@@ -70,7 +74,7 @@ class TrialPanel(QWidget):
         self.retreat_speed.setRange(10,100)
         self.retreat_speed.setSingleStep(5)
         self.retreat_speed.setSuffix(" %")
-        self.retreat_speed.setValue(DEFAULT_RETREAT)
+        self.retreat_speed.setValue(GUI_DEFAULT_SPEED_PERCENT)
         self.retreat_speed.setToolTip("仅调节松爪确认后的撤离速度。100% 为处理后的原示教时间。")
         speed_row.addWidget(QLabel("撤离速度"))
         speed_row.addWidget(self.retreat_speed,1)
@@ -116,7 +120,8 @@ class TrialPanel(QWidget):
         self.retreat_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         right.addWidget(self.retreat_info)
         left.addStretch()
-        self.record = QCheckBox("回放时记录 UR5e 六维力（含撤离）")
+        self.record = QCheckBox("回放时记录六维力、电流和目标力矩（含撤离）")
+        self.record.setToolTip("同步读取 TCP 与法兰六维力、J1～J6 电流和目标力矩。仅独立静止采集查询补偿关节力矩。")
         self.record.setChecked(True)
         self.directory = QLineEdit(str(ROOT))
         self.choose_dir = QPushButton("选择保存目录")
@@ -192,8 +197,8 @@ class TrialPanel(QWidget):
         self.follow.setChecked(False)
         self.session = None
         self.retreat_info.clear()
-        self.speed.setValue(DEFAULT_PERCENT)
-        self.retreat_speed.setValue(DEFAULT_RETREAT)
+        self.speed.setValue(GUI_DEFAULT_SPEED_PERCENT)
+        self.retreat_speed.setValue(GUI_DEFAULT_SPEED_PERCENT)
         self.update_duration()
         self.desc.setText("未加载轨迹")
         self.desc.setToolTip("")
@@ -381,6 +386,13 @@ class TrialPanel(QWidget):
             self.w.buttons()
         if kind in ("result","error_run") and self.record.isChecked():
             self.count.setText(f"回放记录    {self.samples} 帧" if self.samples else "无有效回放记录")
+            if kind == "result" and self.folder and self.samples:
+                try:
+                    info = json.loads((self.folder / "trial.json").read_text(encoding="utf8"))
+                    if info.get("valid_frames"):
+                        self.w.append_log(receipt(info))
+                except (OSError, ValueError):
+                    self.w.append_log("未能读取记录摘要，请检查 trial.json。")
         self.state.setText(value)
         self.w.append_log("[回放] "+value)
 

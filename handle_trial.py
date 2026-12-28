@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+import handle_multisource as multi
 from scipy.interpolate import CubicSpline
 from scipy.spatial.transform import Rotation, Slerp
 
@@ -57,7 +58,8 @@ def load_candidate(path):
             and d["confirmation"].get("held_at_" + direction[0]) is True,
             "规划方向、夹持状态或确认信息不一致。")
     handle_plan.check_sources(d)
-    end = None if d["grasp"]["method"] == "tail" else d["grasp"]["window_s"][1]
+    # 显式传入结束时刻会被视为手动选点。标记和末段应从原示教文件重新读取。
+    end = d["grasp"]["window_s"][1] if d["grasp"]["method"] == "manual" else None
     pair = handle_plan.inspect_pair(d["identity"], end, confirmed=True)
     result = handle_plan.generate(pair, handle_plan.Settings(**d["config"]))
     ref = result["report"]
@@ -207,6 +209,7 @@ def check_force(w, zero, limits):
 def save(folder, meta, rows):
     if rows:
         data = {k: np.array([v[k] for v in rows]) for k in rows[0]}
+        multi.summarize(meta, data)
         w = data["wrench"]
         meta.update(peak_N=float(np.linalg.norm(w[:,:3],axis=1).max()),
                     peak_Nm=float(np.linalg.norm(w[:,3:],axis=1).max()),
@@ -271,6 +274,8 @@ def run_trial(c, plan, options, stop, send, root=ROOT):
                        q_rad=q, qd_rad_s=qd, tcp_target=target if target is not None else np.full(6,np.nan),
                        tcp=tcp, wrench=wrench, wrench_delta=wrench-zero,
                        opening=opening if opening is not None else np.nan)
+            if logging:
+                row.update(multi.supplement(getattr(c.ur, "rtde_r", None), stamp))
             if logging or phase == 1:
                 rows.append(row)
             if logging:
@@ -290,6 +295,9 @@ def run_trial(c, plan, options, stop, send, root=ROOT):
         return sample
     try:
         c.check_motion()
+        if logging:
+            multi.tool_info(meta, getattr(c.ur, "rtde_r", None), c.ur.rtde_c if move else None)
+            guard()
         if not move:
             while not stop.is_set():
                 capture(0)
@@ -391,6 +399,10 @@ def replay_teach(c, path, fingerprint, params, logging, root, stop, send, *, zer
     try:
         c.check_motion()
         require(not stop.is_set() and not c.halt.is_set(), "已取消启动")
+        if logging:
+            multi.tool_info(meta, c.ur.rtde_r, getattr(c.ur, "rtde_c", None))
+            c.check_motion()
+            require(not stop.is_set() and not c.halt.is_set(), "已取消启动")
         if logging and zero_ft:
             from handle_ft_zero import zero_before_recording
             meta["ft_zero"] = zero_before_recording(c, stop, lambda msg: send(("status", msg)))
@@ -405,11 +417,12 @@ def replay_teach(c, path, fingerprint, params, logging, root, stop, send, *, zer
                     c.stop_replay()
                     break
                 if logging:
-                    stamp,q,qd,tcp,_,force = feedback(c.ur.rtde_r)
+                    stamp,q,qd,tcp,speed,force = feedback(c.ur.rtde_r)
                     if (np.isfinite([stamp,*q,*qd,*tcp,*force]).all()
                             and (not rows or stamp > rows[-1]["robot_s"])):
                         row = dict(host_s=time.monotonic()-started,robot_s=stamp,
-                                   q_rad=q,qd_rad_s=qd,tcp=tcp,wrench=force)
+                                   q_rad=q,qd_rad_s=qd,tcp=tcp,tcp_speed=speed,wrench=force)
+                        row.update(multi.supplement(c.ur.rtde_r, stamp))
                         rows.append(row)
                         send(("sample",row))
                 owner.join(.005)

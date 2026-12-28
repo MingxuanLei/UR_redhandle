@@ -74,6 +74,16 @@ class ForcePanel(QWidget):
         self.files.setMinimumWidth(255)
         self.files.setMinimumHeight(65)
         controls.addWidget(self.files, 1)
+        self.repair = QCheckBox("孤立尖峰插值")
+        self.repair.setChecked(True)
+        self.repair.setToolTip("只在分析副本中插值。取消后仍标记候选，三点中值、低通独立设置。")
+        self.factor = QDoubleSpinBox()
+        self.factor.setDecimals(1)
+        self.factor.setRange(2.,12.)
+        self.factor.setValue(6.)
+        self.factor.setSingleStep(.5)
+        self.factor.setToolTip("局部中位数绝对偏差倍数，越大越保守。阈值还受各通道下限约束。")
+        row(controls,self.repair,QLabel("MAD ×"),self.factor)
         self.median = QCheckBox("三点中值")
         self.median.setChecked(True)
         self.cutoff = QDoubleSpinBox()
@@ -133,6 +143,8 @@ class ForcePanel(QWidget):
         self.view.currentIndexChanged.connect(self.draw)
         self.files.itemChanged.connect(self.invalidate)
         self.relative.toggled.connect(self.invalidate)
+        self.repair.toggled.connect(self.invalidate)
+        self.factor.valueChanged.connect(self.invalidate)
         self.median.toggled.connect(self.invalidate)
         self.cutoff.valueChanged.connect(self.invalidate)
         self.scan()
@@ -144,6 +156,7 @@ class ForcePanel(QWidget):
         self.table.setRowCount(0)
         self.table_title.clear()
         self.info.clear()
+        self.info.setToolTip('')
         self.hint.clear()
         self.save.setEnabled(False)
         self.open.setEnabled(self.output.is_dir())
@@ -196,6 +209,7 @@ class ForcePanel(QWidget):
 
     def analyze(self):
         self.begin(analysis.batch, self.selected(), cutoff=self.cutoff.value(),
+                   repair=self.repair.isChecked(), factor=self.factor.value(),
                    median3=self.median.isChecked(), relative=self.relative.isChecked())
 
     def export(self):
@@ -252,7 +266,9 @@ class ForcePanel(QWidget):
         qc = r.report["quality"]
         self.info.setText(f'{len(r.data["t_s"])} 帧   ·   {r.report["duration_s"]:.2f} s   ·   '
                           f'{qc["hz"]:.2f} Hz   ·   采样间隙 {qc["gaps"]} 处   ·   '
-                          f'单帧超过 8 N 共 {qc["isolated_over_8N"]} 点')
+                          f'候选 {r.report["adaptive"]["candidates"]} 帧   ·   插值 {r.report["adaptive"]["corrected"]} 帧')
+        from handle_force_diagnostics import tool_text
+        self.info.setToolTip(tool_text(r.report))
         old = self.view.currentData()
         summary = r.report.get("static")
         self.table_title.setText("原始六通道 · 力 N / 力矩 N·m" if summary else "原始峰值   ·   点击阶段查看曲线")
@@ -327,7 +343,7 @@ class ForcePanel(QWidget):
             charts.draw(self.canvas.figure, key, r, self.runs, phase)
             self.toolbar.update()
             self.canvas.draw_idle()
-        text = "8 N 只标记尖峰。夹持基线可能含接触负载，不能代替空载校零。"
+        text = "候选标记仅供离线复核。夹持基线可能含接触负载，不能代替空载校零。"
         if key == "data_quality":
             qc = r.report["quality"]
             text = (f'全程超过 8 N 的 {qc["over_8N"]} 点中，'
@@ -345,4 +361,29 @@ class ForcePanel(QWidget):
             text = ("参考线仅用于筛查。位置相对中位位置，姿态相对平均朝向。"
                     if key == charts.STABILITY else
                     "漂移为末 20% 与首 20% 时间窗的中位数之差。未做空载校零或减基线。")
-        self.hint.setText(" ".join(r.report["notes"] + [text]))
+        from handle_force_diagnostics import caption
+        if key == "spikes":
+            m = r.report["multi"]
+            text = f'全程单帧 {m["isolated"]} 点，边界或间隙待复核 {m["uncertain"]} 点。'
+            if m["median_interval_s"] is not None:
+                text += f'单帧事件间隔中位数 {m["median_interval_s"]:.3f} s。'
+            text += "突变为相对两侧均值的向量差范数。同步变化仅供排查。"
+        elif key in ("force_sources", "flange"):
+            text = "TCP 与法兰的参考点、补偿不同，仅对照趋势。"
+        elif key == "joints":
+            text = "目标力矩为指令量。补偿力矩仅在静止时查询，以散点显示。"
+        a = r.report["adaptive"]
+        if key == "adaptive":
+            text = (f'全程符合插值条件 {a["eligible"]} 帧，短片段未评估 {a["unassessed"]} 帧。'
+                    '标为保留的点未插值，后续滤波仍会改变波形。')
+        elif key == "concurrence":
+            text = "纵轴超过 1 表示局部突变超过阈值。法兰与 TCP 共享测量信息，同步变化无法排除真实接触。"
+        elif key == "periodicity":
+            text = (f'全程同段相邻候选中，{a["intervals_820ms"]}/{a["interval_count"]} 对间隔在 0.82 ± 0.02 s 内。'
+                    '下图为控制器时间对 102.4 ms 取余，仅供排查。')
+        elif key == "bias_check":
+            fit = a["flange"]
+            text = ("全程法兰力中位数 " + ", ".join(f"{v:.2f}" for v in fit["median"][:3]) +
+                    " N。仅检查坐标变换与信号一致性，不能据此修改工具质量。")
+        self.hint.setText(" ".join(r.report["notes"] + [text]) + "\n" + caption(r.report)
+                          + "  ·  悬停上方帧数查看工具参数")

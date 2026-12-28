@@ -9,6 +9,8 @@ import json
 import numpy as np
 
 from handle_force_filter import process
+import handle_force_diagnostics as diagnostics
+import handle_force_spikes as spikes
 from handle_force_geometry import ROOT, geometry
 from handle_static import MODE, static_summary, angle_difference
 
@@ -57,7 +59,7 @@ def metrics(t, w):
     return result
 
 
-def analyze(path, cutoff=4., median3=True, relative=False):
+def analyze(path, cutoff=4., median3=True, relative=False, repair=True, factor=6.):
     path = Path(path).resolve()
     if path.is_dir():
         path = path / "trial.npz"
@@ -85,6 +87,7 @@ def analyze(path, cutoff=4., median3=True, relative=False):
                 if a.shape != ((size, 6) if k.startswith("tcp") or k == "qd_rad_s" else (size,)):
                     raise ValueError(f"{k} 长度或维度异常。")
                 aux[k] = a
+        diagnostics.load(src, aux, size, notes)
     t = stamp - stamp[0]
     phase = aux.get("phase", np.full(size, 9))
     if not np.isin(phase, list(PHASES)).all():
@@ -101,7 +104,12 @@ def analyze(path, cutoff=4., median3=True, relative=False):
         labels[0] = "单独采集"
     if "task" not in meta and 1 in phase:
         labels[1] = "稳定参考"
-    filt, qc, isolated = process(stamp, raw, cutoff, median3, notes)
+    if not np.isfinite(stamp).all() or np.any(np.diff(stamp)<=0):
+        raise ValueError("robot_s 含无效值、重复或倒序，无法建立时间轴。")
+    fixed, extra_data, adaptive = spikes.screen(stamp, phase, raw, aux, meta, repair, factor)
+    filt, qc, isolated = process(stamp, raw, cutoff, median3, notes, phase=phase, repaired=fixed)
+    if adaptive["torque_initial_zero"]:
+        notes.append("首笔补偿力矩全零，已标记并从关节图隐藏。")
     host = aux.get("host_s")
     if host is not None:
         qc["host_non_increasing"] = int(np.sum(np.diff(host) <= 0))
@@ -111,11 +119,13 @@ def analyze(path, cutoff=4., median3=True, relative=False):
         if baseline is None:
             raise ValueError("阶段 1 不足 5 帧，取消“相对夹持基线”后重试。")
         filt -= baseline
+    adaptive["filtered_peak_N"] = float(np.linalg.norm(filt[:,:3],axis=1).max())
     data = dict(t_s=t, robot_s=stamp, phase=phase, isolated_8N=isolated.astype(int))
     for k in ("opening", "opening_target"):
         if k in aux:
             data[k] = aux[k]
-    for prefix, w in (("raw_", raw), ("", filt)):
+    data.update(extra_data)
+    for prefix, w in (("raw_", raw), ("repaired_", fixed), ("", filt)):
         data.update(zip([prefix+k for k in COMPONENTS], w.T))
         data[prefix+"F_N"] = np.linalg.norm(w[:, :3], axis=1)
         data[prefix+"M_Nm"] = np.linalg.norm(w[:, 3:], axis=1)
@@ -125,6 +135,9 @@ def analyze(path, cutoff=4., median3=True, relative=False):
         stats.append(dict(phase="all" if k is None else k, stage="全程" if k is None else labels[k],
                           count=int(mask.sum()), start_s=float(t[mask][0]), end_s=float(t[mask][-1]),
                           **{"raw_"+key: x for key, x in metrics(t[mask], raw[mask]).items()},
+                          candidates=int(data["adaptive_flag"][mask].sum()),
+                          corrected=int(data["repaired_flag"][mask].sum()),
+                          **{"repaired_"+key: x for key,x in metrics(t[mask],fixed[mask]).items()},
                           **metrics(t[mask], filt[mask])))
     info = None
     rot = phase == 2
@@ -147,15 +160,16 @@ def analyze(path, cutoff=4., median3=True, relative=False):
     result = meta.get("result", "未知")
     if "未完成" in result or "失败" in result or "中止" in result:
         notes.append(f"非完整记录，{result}")
-    report = dict(schema="force_analysis_v2.7.1", source=str(path), static=summary,
+    report = dict(schema="force_analysis_v2.7.4", adaptive=adaptive, source=str(path), static=summary,
                   sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                   direction=meta.get("direction"), mode=meta.get("mode"), result=result,
                   samples=size, duration_s=float(t[-1]), quality=qc, geometry=info,
-                  settings=dict(median3=median3, zero_phase_lowpass_Hz=cutoff, relative=relative),
+                  settings=dict(repair=repair, factor=factor, median3=median3, zero_phase_lowpass_Hz=cutoff, relative=relative),
                   hold_median=None if baseline is None else baseline.tolist(),
-                  interpretation="raw_ 为原值。其他力列按设置处理。F 单位 N，M 单位 N·m。阶段来自程序。"
+                  interpretation="raw_ 为原值。repaired_ 为插值步骤后、滤波和减基线前的值。F 单位 N，M 单位 N·m。阶段来自程序。"
                   "阶段 1 可能已承载。8 N 仅用于标记。时间匹配仅供离线诊断。",
                   notes=notes, statistics=stats)
+    report["multi"] = diagnostics.diagnostics(meta, aux, raw, data, COMPONENTS)
     return Trial(path, data, stats, report)
 
 
@@ -216,6 +230,8 @@ def export(runs, root=OUTPUT):
         sub = folder / f"{i:02d}_{run.path.parent.name}"
         sub.mkdir()
         save_rows(sub/"statistics.csv", run.stats)
+        diagnostics.write_events(sub/"spikes.csv", run.report["multi"])
+        spikes.write_events(sub/"adaptive_spikes.csv",run.report["adaptive"])
         if run.report.get("static"):
             save_rows(sub/"static_channels.csv", run.report["static"]["channels"])
         table.extend(dict(trial=sub.name, direction=run.report["direction"], **row) for row in run.stats)
@@ -228,6 +244,7 @@ def export(runs, root=OUTPUT):
                                                      allow_nan=False), encoding="utf-8")
         save_charts(sub, [run])
     save_rows(folder/"statistics.csv", table)
+    save_rows(folder/"source_summary.csv", list(diagnostics.source_table(runs)))
     poses = pose_table(runs)
     if poses:
         save_rows(folder/"static_poses.csv", poses)
@@ -243,9 +260,12 @@ if __name__ == "__main__":
     parser.add_argument("--cutoff", type=float, default=4.)
     parser.add_argument("--relative", action="store_true")
     parser.add_argument("--no-median", action="store_true")
+    parser.add_argument("--no-repair", action="store_true")
+    parser.add_argument("--factor", type=float, default=6.)
     args = parser.parse_args()
     trials, errors = batch(args.paths or sorted(TRIALS.glob("*/trial.npz")),
-                           cutoff=args.cutoff, median3=not args.no_median, relative=args.relative)
+                           cutoff=args.cutoff, median3=not args.no_median, relative=args.relative,
+                           repair=not args.no_repair, factor=args.factor)
     for message in errors:
         print("跳过", message)
     print(export(trials))

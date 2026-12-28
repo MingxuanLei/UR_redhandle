@@ -1,0 +1,160 @@
+{
+  "name": "S01",
+  "requested_s": 30,
+  "zero_ft": true,
+  "note": "",
+  "reference": null,
+  "ip": "192.168.3.15",
+  "receiver": "existing",
+  "ft_zero": {
+    "method": "zeroFtSensor",
+    "success": true,
+    "time": "2026-12-28T22:31:51.997874+08:00",
+    "before": {
+      "robot_s": 40829.255,
+      "tcp": [
+        -0.14739980637990857,
+        -0.34349947359573896,
+        0.6290860550959885,
+        -0.1135198397187905,
+        -3.0175238065174392,
+        0.670402263603963
+      ],
+      "median": [
+        -4.011584155538401,
+        -8.633361669445495,
+        -4.770828271152528,
+        0.07224801681820314,
+        -0.17436556804582298,
+        -0.10423866345312087
+      ]
+    },
+    "after": {
+      "robot_s": 40829.955,
+      "tcp": [
+        -0.14738419403962705,
+        -0.3435097829155735,
+        0.6291033201747822,
+        -0.11342005313855351,
+        -3.017538453377559,
+        0.6704895642432707
+      ],
+      "median": [
+        0.058718236462956694,
+        0.003459314427420101,
+        0.014563040637102096,
+        0.0006314284508892397,
+        -9.619284545552334e-05,
+        -0.0022740598234574014
+      ]
+    }
+  },
+  "mode": "static_unloaded",
+  "result": "定时完成",
+  "termination": "timer",
+  "phases": {
+    "0": "静止空载"
+  },
+  "sent": 0,
+  "wrench_order": "Fx Fy Fz (N), Mx My Mz (Nm)",
+  "pose_order": "x y z (m), rx ry rz (rad)",
+  "force_schema": "2.7.3",
+  "tcp_offset_m_rad": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "tcp_offset_source": "getTCPOffset",
+  "payload": {
+    "mass_kg": 1.12,
+    "cog_m": [
+      0.008,
+      -0.005,
+      0.046
+    ],
+    "inertia_kg_m2": [
+      0.001859,
+      0.001859,
+      0.001859,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "force_sources": {
+    "wrench_raw": {
+      "method": "getFtRawWrench",
+      "units": "N, Nm"
+    },
+    "joint_current": {
+      "method": "getActualCurrent",
+      "units": "A"
+    },
+    "joint_target_moment": {
+      "method": "getTargetMoment",
+      "units": "Nm"
+    },
+    "wrench": {
+      "method": "getActualTCPForce",
+      "units": "N, Nm"
+    },
+    "joint_torque": {
+      "method": "getJointTorques",
+      "units": "Nm",
+      "sync": "nearest robot timestamp to query bracket midpoint"
+    }
+  },
+  "samples": 1501,
+  "torque_query": {
+    "attempts": 294,
+    "matched": 294,
+    "max_latency_ms": 40,
+    "max_delta_ms": 11,
+    "nominal_Hz": 10,
+    "rejected": 0
+  },
+  "pose": {
+    "position_m": [
+      -0.14739405130277242,
+      -0.3435000568272643,
+      0.6291042612632247
+    ],
+    "rotvec_rad": [
+      -0.11346731171719535,
+      -3.017534381711228,
+      0.6704631802139144
+    ],
+    "peak_position_mm": 0.038156479560358135,
+    "peak_angle_deg": 0.0055673711786868585,
+    "peak_qd_rad_s": 0.0,
+    "flagged_frames": 0,
+    "opening_median": null,
+    "opening_span": null,
+    "opening_frames": 0,
+    "limits": {
+      "qd_rad_s": 0.005,
+      "position_mm": 0.5,
+      "angle_deg": 0.2,
+      "opening_span": 0.01
+    },
+    "motion_flag": false
+  },
+  "valid_frames": {
+    "wrench": 1501,
+    "wrench_raw": 1501,
+    "joint_current": 1501,
+    "joint_target_moment": 1501,
+    "joint_torque": 294
+  },
+  "timing": {
+    "median_Hz": 50.00000000800355,
+    "effective_Hz": 50.0,
+    "max_interval_ms": 20.000000004074536
+  },
+  "peak_N": 1.9469011505078155,
+  "peak_Nm": 0.0404482767451613,
+  "duration_s": 30.0
+}

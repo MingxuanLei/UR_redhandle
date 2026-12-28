@@ -4,7 +4,7 @@ from scipy.ndimage import median_filter
 from scipy.signal import butter, sosfiltfilt
 
 
-def process(stamp, w, cutoff, median3, warnings):
+def process(stamp, w, cutoff, median3, warnings, *, phase=None, repaired=None):
     dt = np.diff(stamp)
     if not np.isfinite(stamp).all() or np.any(dt <= 0):
         raise ValueError("robot_s 含无效值、重复或倒序，无法建立时间轴。")
@@ -16,13 +16,17 @@ def process(stamp, w, cutoff, median3, warnings):
     if not 0 <= cutoff < hz * .5:
         raise ValueError(f"截止频率需小于 {hz * .5:.2f} Hz，设为 0 可关闭低通。")
     sos = butter(2, cutoff, fs=hz, output="sos") if cutoff else None
-    out = w.copy()
+    source = repaired if repaired is not None else w
+    edges = breaks if phase is None else np.union1d(breaks, np.flatnonzero(np.diff(phase))+1)
+    out = source.copy()
     short = 0
-    for start, stop in zip([0, *breaks], [*breaks, len(w)]):
-        x = w[start:stop]
+    for start, stop in zip([0, *edges], [*edges, len(w)]):
+        x = source[start:stop]
         ts = stamp[start:stop]
-        if median3:
+        if median3 and len(x)>=3:
             x = median_filter(x, size=(3, 1), mode="nearest")
+            # Avoid repeating an isolated endpoint in the low-pass padding.
+            x[0], x[-1] = x[1], x[-2]
         if sos is not None:
             if len(x) < 11:
                 short += 1

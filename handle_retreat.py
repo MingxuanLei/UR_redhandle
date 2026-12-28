@@ -5,6 +5,7 @@ import threading
 import time
 
 import numpy as np
+import handle_multisource as multi
 
 import ur_pv as pv
 from handle_trial import require, deviation, pose_matrix, read_live_sample
@@ -35,6 +36,7 @@ class FollowSession:
         self.owned = self.engaged = False
         self.counts = None
         self.frames = []
+        self.extra = []
         self.saved = None
 
     def status(self, stage, text):
@@ -274,10 +276,12 @@ class FollowSession:
                                         master, pos, ref, sent, s[4] if self.logging else None))
                 elif self.logging:
                     self.frames.append((now-start, now, stamp, s[4]))
+                if self.logging:
+                    self.extra.append(multi.supplement(getattr(c.ur, "rtde_r", None), stamp))
                 if first:
                     first = False
                     mode = ("正在记录撤离轨迹" if self.record_trajectory else
-                            "仅记录六维力" if self.logging else "本次不记录")
+                            "仅记录多源力觉" if self.logging else "本次不记录")
                     self.status("manual", f"已接管，{mode}。用 M7 人工松爪，确认脱离后撤离，停稳后停止遥操作。")
                 if len(self.frames)%25==1:
                     self.send(("retreat_count",len(self.frames)))
@@ -320,6 +324,11 @@ class FollowSession:
                     self.persist_wrench(complete)
                 require(not success or complete, "记录过短或已中断，已另存为中断记录。")
 
+    def force_columns(self):
+        if not self.extra or len(self.extra) != len(self.frames):
+            return {}
+        return {key: np.asarray([v[key] for v in self.extra]) for key in multi.SOURCES}
+
     def persist_wrench(self, complete):
         # Never include arm, TCP, M7 or gripper trajectories in a wrench-only record.
         path = self.log_folder / "retreat_wrench.npz"
@@ -328,7 +337,7 @@ class FollowSession:
             np.savez_compressed(out, record_type="retreat_wrench", executable=False,
                 interrupted=not complete, direction=self.direction, timestamp=t,
                 host_monotonic_s=host, robot_timestamp_s=robot, actual_tcp_force=force,
-                new_robot_frame=np.r_[True, np.diff(robot)>0])
+                new_robot_frame=np.r_[True, np.diff(robot)>0], **self.force_columns())
         self.meta.update(retreat_wrench=str(path), retreat_wrench_frames=len(t),
                          interrupted=not complete)
         self.frames.clear()
@@ -341,6 +350,8 @@ class FollowSession:
                 "gripper_target_open","actual_tcp_force")
         data = {key: np.asarray(col) for key,col in zip(keys,zip(*self.frames))
                 if key != "actual_tcp_force" or self.logging}
+        if self.logging:
+            data.update(self.force_columns())
         tag = "" if complete else "interrupted_"
         name = self.started.strftime(f"retreat_{tag}{self.direction}_%Y%m%d_%H%M%S_%f.npz")
         path = self.directory / name
