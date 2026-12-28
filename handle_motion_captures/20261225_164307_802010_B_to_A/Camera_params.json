@@ -1,0 +1,161 @@
+{
+  "format_version": 3,
+  "fixture_id": "F20261225_164239",
+  "started_at": "2026-12-25T16:43:07.802010+08:00",
+  "status": "complete",
+  "direction": "B_to_A",
+  "camera": {
+    "name": "Intel RealSense D435I",
+    "serial": "261222078813",
+    "width": 640,
+    "height": 480,
+    "color_fps": 30,
+    "depth_fps": 30,
+    "color_intrinsics": {
+      "fx": 606.1922607421875,
+      "fy": 605.7255859375,
+      "ppx": 324.60614013671875,
+      "ppy": 251.79302978515625,
+      "distortion_model": "distortion.inverse_brown_conrady",
+      "coefficients": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "depth_alignment": "color",
+    "point_coordinate_frame": "color_optical",
+    "depth_format": "Z16",
+    "depth_scale_m_per_unit": 0.0010000000474974513
+  },
+  "mounting": {
+    "camera_pose_expected_static": true,
+    "point_frame": "color_optical",
+    "T_tcp_cam": [
+      [
+        0.9990106504,
+        -0.029270839,
+        0.0334804166,
+        -0.0434093072
+      ],
+      [
+        0.0292984318,
+        0.9995706531,
+        -0.0003337425,
+        -0.0329370472
+      ],
+      [
+        -0.033456273,
+        0.001314336,
+        0.999439318,
+        0.0027529181
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "handeye_path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handeye_data\\eyehand_20261012_112546\\T_tcp_cam.txt",
+    "serial_verified": true,
+    "reference_frame_index": 0,
+    "reference_sample_index": 0,
+    "reference_T_base_tcp": [
+      [
+        -0.994983724947331,
+        0.0969463830312412,
+        -0.024673587236027097,
+        -0.15010098603572553
+      ],
+      [
+        0.09572215304814657,
+        0.8509991648198363,
+        -0.5163697230587475,
+        -0.29782547030691503
+      ],
+      [
+        -0.029062974826420854,
+        -0.5161412793926682,
+        -0.8560102354534894,
+        0.6509869619637896
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "T_base_cam": [
+      [
+        -0.9903334749350925,
+        0.1259963384388207,
+        -0.05800457794948369,
+        -0.11017048381914979
+      ],
+      [
+        0.13783619779023604,
+        0.8471532399195866,
+        -0.5131594008765474,
+        -0.3314316258701594
+      ],
+      [
+        -0.015517439329226139,
+        -0.5161940631462187,
+        -0.856331068146541,
+        0.6668922091764351
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "robot": {
+    "enabled": true,
+    "ip": "192.168.3.15",
+    "requested_hz": 50.0,
+    "raw": "Robot_data.npz",
+    "matched": "Timestamps.csv",
+    "max_match_ms": 30.0,
+    "sync_method": "Nearest PC monotonic observation time. delta_ms = robot minus frame. No hardware sync.",
+    "pose": "UR actual active TCP in base, metres and rotation vector radians",
+    "ur_timestamp_s": "Seconds since controller startup",
+    "T_base_cam_note": "First matched frame only. Recompute per pose if TCP moved.",
+    "sample_count": 592,
+    "matched_frames": 354,
+    "unmatched_frames": 0,
+    "max_abs_delta_ms": 16.0,
+    "max_ur_gap_ms": 20.000000000436557,
+    "max_tcp_translation_from_ref_mm": 0.04416921594873838,
+    "max_tcp_rotation_from_ref_deg": 0.006525665154633191
+  },
+  "frames_index": "Timestamps.csv",
+  "events_index": "Timestamps.csv / events (JSON list)",
+  "preview_video": "RGB.mp4",
+  "depth_preview_video": "Depth.mp4",
+  "depth_preview": {
+    "range_mm": [
+      160,
+      500
+    ],
+    "colormap": "Turbo, near red to far purple, clipped at range limits",
+    "invalid": "Z16 zero is black",
+    "note": "Display only. Use the aligned Z16 arrays in Depth_raw.npz for measurements."
+  },
+  "preview_fps": 30,
+  "timing_note": "Both previews use fixed FPS and the same frame_index. Use Timestamps.csv for sample timing.",
+  "frame_count": 354,
+  "ended_at": "2026-12-25T16:43:19.628895+08:00",
+  "take_id": "3cf9ac66542e422eaff7c4d951ab4b9a",
+  "color_raw": "RGB_raw.npz",
+  "color_key": "color_bgr_{index:06d}",
+  "depth_raw": "Depth_raw.npz",
+  "depth_key": "depth_z16_{index:06d}",
+  "color_encoding": "bgr8_green_pair_delta_png_v1"
+}

@@ -1,0 +1,40 @@
+{
+  "schema": "redhandle_fused_v2_2",
+  "direction": "B_to_A",
+  "teach": "teach_ordinary_20261225_223147_149804.npz",
+  "teach_sha256": "066014682bd9f177d91f5b26da4bb0d0bad62d65676985f9ae4e42f702cc25b8",
+  "plan": "handle_plans/B_to_A_20261225_223912_847174/offline_plan.npz",
+  "plan_sha256": "0c6772746fefe506becc77c8b9136db1db70ea5b41a0f00ff40211a35305c155",
+  "report_sha256": "f7c38bc8497351b0f633f64b7e0177ac50eb4ed62234445b34d0e14ac5908376",
+  "reference_index": 2260,
+  "source_frames": 2261,
+  "unique_frames": 905,
+  "B_index": 22600,
+  "rotation_start": 22675,
+  "rate": 0.1,
+  "interval_s": 0.008,
+  "duration_s": 293.904,
+  "points": 36739,
+  "stages": [
+    "approach_and_grasp",
+    "hold_B",
+    "rotate_B_to_A"
+  ],
+  "peak_qd_qdd_jerk": [
+    0.08505003129476683,
+    0.08731876450498652,
+    1.4741801360358686
+  ],
+  "join_mm": 0.0,
+  "join_deg": 0.0,
+  "fixture_model": "F20261225_164239",
+  "fixture_teach": "F20261225_222655",
+  "warnings": [
+    "两个支架编号不同，按人工确认的同一摆放进行离线分析，保留原编号。",
+    "使用普通示教提取 B 位参考，仅分析夹稳之后的切换段。",
+    "活动 TCP 偏置未记录。用 B 帧对齐名义 tool0，仍需独立核对工具定义。",
+    "近端与质心的转角差为 8.82° / 4.97°，不能据此确定机械终点。",
+    "端点剪影长轴与候选转角相差超过 3°，需要独立测量铰轴及机械行程。",
+    "正向与反向近端模型的预测 TCP 终点相差 7.88 mm。"
+  ]
+}

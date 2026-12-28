@@ -81,6 +81,7 @@ __all__ = [
     "GRIPPER_SEND_DEADBAND",
     "GRIPPER_TARGET_PERIOD_S",
     "REPLAY_MASTER_PV_VEL_DEFAULT",
+    "REPLAY_MASTER_PV_VEL_MAX",
     "REPLAY_TOOL_KP_DEFAULT",
     "REPLAY_TOOL_KD_DEFAULT",
     "RECORD_DIR_NAME",
@@ -171,6 +172,7 @@ REPLAY_MASTER_ALIGN_TIMEOUT_S = 40.0
 # 主端 1~6 轴在回放阶段使用 PV 高精度同步跟随。
 # 人工介入确认后立即切换到 MIT + 重力补偿，由操作者自由拖动。
 REPLAY_MASTER_PV_VEL_DEFAULT = 1.0
+REPLAY_MASTER_PV_VEL_MAX = 1.5
 REPLAY_TOOL_KP_DEFAULT = 3.0
 REPLAY_TOOL_KD_DEFAULT = 0.15
 REPLAY_MAX_FOLLOW_STEP = 0.20
@@ -697,7 +699,9 @@ class MasterArmController(QObject):
             motor_targets = self._dh_to_motor_targets_for_mit(target_dh)
             if motor_targets is None:
                 return False
-            vel = float(np.clip(float(pv_velocity_lim), 0.05, 1.0))
+            if not np.isfinite(float(pv_velocity_lim)):
+                return False
+            vel = float(np.clip(float(pv_velocity_lim), 0.05, REPLAY_MASTER_PV_VEL_MAX))
             tool_target = None if tool_target_rad is None else float(np.clip(float(tool_target_rad), TOOL7_CLOSED_POS_RAD, TOOL7_OPEN_POS_RAD))
             with self.data_lock:
                 for motor, q_motor in zip(self.can.motors, motor_targets):

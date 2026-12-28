@@ -1,0 +1,539 @@
+{
+  "units": "mm, degrees, seconds; UR base frame",
+  "fixture_id": "F20261225_164239",
+  "camera_serial": "261222078813",
+  "T_tcp_cam_m": [
+    [
+      0.9990106504,
+      -0.029270839,
+      0.0334804166,
+      -0.0434093072
+    ],
+    [
+      0.0292984318,
+      0.9995706531,
+      -0.0003337425,
+      -0.0329370472
+    ],
+    [
+      -0.033456273,
+      0.001314336,
+      0.999439318,
+      0.0027529181
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "serial_verified": true,
+  "roi_xywh": [
+    300,
+    8,
+    340,
+    250
+  ],
+  "image_sorting_seed_px": [
+    450,
+    210
+  ],
+  "proximal_red_pixels": 600,
+  "saturation_min": 150,
+  "segmentation_policy": {
+    "margin": 0.03,
+    "window": 5,
+    "support": 3,
+    "padding": 2
+  },
+  "endpoint_frames_each": 24,
+  "progress_bins": 16,
+  "coverage_policy": {
+    "min_occupied": 12,
+    "coarse_bins": 8,
+    "max_progress_step": 0.2,
+    "strict": false
+  },
+  "sparse_directions": [],
+  "notes": [
+    "Exploratory analysis only. No ground truth. Not a TCP or control trajectory.",
+    "Each model includes its own stationary endpoints. Opposite scores use the other take without registration.",
+    "Arc errors are 3D distances to a finite arc. Same-set evaluation uses unweighted transition frames.",
+    "Signed sweep uses A to B as positive. Each visual point approximates a visible surface, not a rigid marker."
+  ],
+  "takes": {
+    "A_to_B": {
+      "source": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handle_motion_captures\\20261225_164252_525246_A_to_B",
+      "robot_ip": "192.168.3.15",
+      "handeye_path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handeye_data\\eyehand_20261012_112546\\T_tcp_cam.txt",
+      "matched_frames": 327,
+      "reference_T_base_tcp_m": [
+        [
+          -0.9949901342267325,
+          0.09688919765897026,
+          -0.024639727443089333,
+          -0.15009281704720626
+        ],
+        [
+          0.0956560659840202,
+          0.8510116850091807,
+          -0.5163613357120146,
+          -0.29782574138155976
+        ],
+        [
+          -0.02906113954974088,
+          -0.5161313741237167,
+          -0.8560162701802078,
+          0.6509872744379284
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "frames": 327,
+      "valid_frames": 327,
+      "motion_first_last": [
+        86,
+        249
+      ],
+      "motion_time_s": [
+        2.868825927734375,
+        8.305664794921874
+      ],
+      "segmentation": {
+        "confirmed_first_last": [
+          88,
+          247
+        ],
+        "window_first_last": [
+          86,
+          249
+        ],
+        "isolated_outside_frames": [
+          85
+        ]
+      },
+      "occupied_bins": 16,
+      "sampling": {
+        "quality": "standard",
+        "nominal_counts": [
+          9,
+          4,
+          8,
+          7,
+          11,
+          4,
+          7,
+          7,
+          10,
+          9,
+          9,
+          13,
+          16,
+          14,
+          20,
+          16
+        ],
+        "nominal_occupied": 16,
+        "bins_used": 16,
+        "max_progress_step": 0.03597026386265674,
+        "max_step_frames": [
+          98,
+          99
+        ]
+      }
+    },
+    "B_to_A": {
+      "source": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handle_motion_captures\\20261225_164307_802010_B_to_A",
+      "robot_ip": "192.168.3.15",
+      "handeye_path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handeye_data\\eyehand_20261012_112546\\T_tcp_cam.txt",
+      "matched_frames": 354,
+      "reference_T_base_tcp_m": [
+        [
+          -0.994983724947331,
+          0.0969463830312412,
+          -0.024673587236027097,
+          -0.15010098603572553
+        ],
+        [
+          0.09572215304814657,
+          0.8509991648198363,
+          -0.5163697230587475,
+          -0.29782547030691503
+        ],
+        [
+          -0.029062974826420854,
+          -0.5161412793926682,
+          -0.8560102354534894,
+          0.6509869619637896
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "frames": 354,
+      "valid_frames": 354,
+      "motion_first_last": [
+        103,
+        275
+      ],
+      "motion_time_s": [
+        3.435727294921875,
+        9.172863525390625
+      ],
+      "segmentation": {
+        "confirmed_first_last": [
+          105,
+          273
+        ],
+        "window_first_last": [
+          103,
+          275
+        ],
+        "isolated_outside_frames": []
+      },
+      "occupied_bins": 16,
+      "sampling": {
+        "quality": "standard",
+        "nominal_counts": [
+          14,
+          17,
+          17,
+          11,
+          13,
+          12,
+          15,
+          14,
+          8,
+          7,
+          14,
+          7,
+          8,
+          4,
+          6,
+          6
+        ],
+        "nominal_occupied": 16,
+        "bins_used": 16,
+        "max_progress_step": 0.030179710449514285,
+        "max_step_frames": [
+          263,
+          264
+        ]
+      }
+    }
+  },
+  "proximal": {
+    "A_to_B": {
+      "center_base_mm": [
+        -161.97135783469528,
+        -508.85800178879526,
+        371.7674980194879
+      ],
+      "axis_unit_base": [
+        -0.013772889807653078,
+        -0.9968062257296092,
+        0.07866165427346265
+      ],
+      "radius_mm": 77.08037611654946,
+      "signed_sweep_deg": 46.098914268066345,
+      "endpoint_medians_base_mm": [
+        [
+          -171.00307623744817,
+          -501.5546107664699,
+          449.44247746930574
+        ],
+        [
+          -223.21479488120374,
+          -503.9089442546257,
+          418.16204975141267
+        ]
+      ],
+      "plane_singular_mm": [
+        18.681763398076765,
+        2.1985111499159666,
+        0.5017359900197373
+      ],
+      "basis_u": [
+        -0.11519074655288303,
+        0.07972708939306675,
+        0.9901387191325766
+      ],
+      "basis_v": [
+        -0.99324790430936,
+        0.0045759767920587925,
+        -0.11592092572725095
+      ],
+      "same_direction": {
+        "n": 164,
+        "line_rmse_mm": 2.0550902658579764,
+        "plane_rmse_mm": 0.437945101234025,
+        "radial_rmse_mm": 0.5506904449347221,
+        "circle_rmse_mm": 0.7036020735026884,
+        "arc_rmse_mm": 0.703602073502688,
+        "arc_p95_mm": 1.3581326883007296,
+        "arc_max_mm": 2.2885273700229254
+      },
+      "opposite_direction": {
+        "n": 173,
+        "line_rmse_mm": 2.091671701109081,
+        "plane_rmse_mm": 0.38615489047380486,
+        "radial_rmse_mm": 0.8112250799762961,
+        "circle_rmse_mm": 0.8984440604842263,
+        "arc_rmse_mm": 0.8984440604842227,
+        "arc_p95_mm": 1.5089502919339493,
+        "arc_max_mm": 1.965090927633396
+      },
+      "sensitivity_equal_frame_weights": {
+        "radius_mm": 76.44693589248278,
+        "sweep_deg": 46.49339115786397,
+        "center_base_mm": [
+          -162.18030601566235,
+          -508.60821303470135,
+          372.40360202945647
+        ],
+        "arc_rmse_mm": 0.7080503358351047
+      }
+    },
+    "B_to_A": {
+      "center_base_mm": [
+        -161.83784875746565,
+        -512.171326404762,
+        373.40290078379
+      ],
+      "axis_unit_base": [
+        -0.03779847638308175,
+        -0.9923018416481337,
+        0.11793358404135824
+      ],
+      "radius_mm": 75.4828541158099,
+      "signed_sweep_deg": -47.304204886865975,
+      "endpoint_medians_base_mm": [
+        [
+          -223.11297531636666,
+          -504.375272381688,
+          417.38935346791925
+        ],
+        [
+          -170.61083188179552,
+          -502.7705316702836,
+          447.9522206559308
+        ]
+      ],
+      "plane_singular_mm": [
+        19.10873828229658,
+        2.2527707189072457,
+        0.32603233608297655
+      ],
+      "basis_u": [
+        -0.8081761116633174,
+        0.0997679181131544,
+        0.5804289233421505
+      ],
+      "basis_v": [
+        -0.5877266777336884,
+        -0.07337177643405812,
+        -0.8057257192761269
+      ],
+      "same_direction": {
+        "n": 173,
+        "line_rmse_mm": 2.1032004957391375,
+        "plane_rmse_mm": 0.354898413848975,
+        "radial_rmse_mm": 0.4065560398078111,
+        "circle_rmse_mm": 0.5396672100996398,
+        "arc_rmse_mm": 0.5396672100996415,
+        "arc_p95_mm": 1.0279949109490572,
+        "arc_max_mm": 1.548303601797967
+      },
+      "opposite_direction": {
+        "n": 164,
+        "line_rmse_mm": 2.29625835862645,
+        "plane_rmse_mm": 0.4126004138945522,
+        "radial_rmse_mm": 0.8406183761736907,
+        "circle_rmse_mm": 0.9364178319034983,
+        "arc_rmse_mm": 0.9364178319035014,
+        "arc_p95_mm": 1.5670963310708628,
+        "arc_max_mm": 1.955979149965431
+      },
+      "sensitivity_equal_frame_weights": {
+        "radius_mm": 74.77221510752403,
+        "sweep_deg": -47.740605635333175,
+        "center_base_mm": [
+          -162.22790486130643,
+          -512.3073986068182,
+          374.02680123167136
+        ],
+        "arc_rmse_mm": 0.5345560823058491
+      }
+    },
+    "agreement": {
+      "center_distance_mm": 3.6973621523947067,
+      "axis_angle_deg": 2.6506246477574975,
+      "radius_diff_mm": 1.5975220007395592,
+      "endpoint_A_B_distance_mm": [
+        1.9629530429134054,
+        0.9082338313438797
+      ]
+    }
+  },
+  "centroid": {
+    "A_to_B": {
+      "center_base_mm": [
+        -166.557199261679,
+        -504.58039884485675,
+        379.47095261097746
+      ],
+      "axis_unit_base": [
+        0.0016570060456510113,
+        -0.9997783663557428,
+        0.02098743667071395
+      ],
+      "radius_mm": 80.48689083717336,
+      "signed_sweep_deg": 54.916677125387324,
+      "endpoint_medians_base_mm": [
+        [
+          -169.11670097981226,
+          -502.63547817911524,
+          460.5094230654214
+        ],
+        [
+          -233.81293284905152,
+          -503.836647842615,
+          423.6021436085091
+        ]
+      ],
+      "plane_singular_mm": [
+        23.394601774792125,
+        3.1423888402128304,
+        0.33013985314194727
+      ],
+      "basis_u": [
+        -0.031554048075949616,
+        0.02092474088014111,
+        0.9992829915840256
+      ],
+      "basis_v": [
+        -0.9995006735270295,
+        -0.0023180565440696146,
+        -0.031512382215141396
+      ],
+      "same_direction": {
+        "n": 164,
+        "line_rmse_mm": 2.713363737827577,
+        "plane_rmse_mm": 0.3480570336779842,
+        "radial_rmse_mm": 0.30559196681632994,
+        "circle_rmse_mm": 0.4631739941699991,
+        "arc_rmse_mm": 0.46317399416999777,
+        "arc_p95_mm": 0.892098319193218,
+        "arc_max_mm": 1.6088785377924406
+      },
+      "opposite_direction": {
+        "n": 173,
+        "line_rmse_mm": 2.696978002551185,
+        "plane_rmse_mm": 0.3859163028337989,
+        "radial_rmse_mm": 0.6158742484034274,
+        "circle_rmse_mm": 0.7267960392292978,
+        "arc_rmse_mm": 0.7275146424226859,
+        "arc_p95_mm": 1.1099166345682647,
+        "arc_max_mm": 1.5543020456577519
+      },
+      "sensitivity_equal_frame_weights": {
+        "radius_mm": 80.57575704559672,
+        "sweep_deg": 54.87631768694334,
+        "center_base_mm": [
+          -166.43836048214808,
+          -504.60880340706814,
+          379.46652517236953
+        ],
+        "arc_rmse_mm": 0.46804012660737865
+      }
+    },
+    "B_to_A": {
+      "center_base_mm": [
+        -163.48154169336988,
+        -506.685089431245,
+        375.4793014725984
+      ],
+      "axis_unit_base": [
+        -0.009199587283748614,
+        -0.998951028676121,
+        0.04485766267571285
+      ],
+      "radius_mm": 84.9400101798775,
+      "signed_sweep_deg": -52.27551945879289,
+      "endpoint_medians_base_mm": [
+        [
+          -233.7769665118044,
+          -503.8655718988056,
+          423.5964462157253
+        ],
+        [
+          -168.36996024664285,
+          -502.5875060474338,
+          460.4417584633834
+        ]
+      ],
+      "plane_singular_mm": [
+        23.750720674756785,
+        3.0478798730146566,
+        0.33280313906757975
+      ],
+      "basis_u": [
+        -0.824745939316475,
+        0.03294595713239641,
+        0.5645429120001556
+      ],
+      "basis_v": [
+        -0.5654286013059419,
+        -0.03180261334465533,
+        -0.8241838936849325
+      ],
+      "same_direction": {
+        "n": 173,
+        "line_rmse_mm": 2.764344239514807,
+        "plane_rmse_mm": 0.35619533793252456,
+        "radial_rmse_mm": 0.3446319157736079,
+        "circle_rmse_mm": 0.49562715435562305,
+        "arc_rmse_mm": 0.49562715435562416,
+        "arc_p95_mm": 1.0014173694453308,
+        "arc_max_mm": 1.357921760231176
+      },
+      "opposite_direction": {
+        "n": 164,
+        "line_rmse_mm": 2.840973201755363,
+        "plane_rmse_mm": 0.37640034239289333,
+        "radial_rmse_mm": 0.6139628737481009,
+        "circle_rmse_mm": 0.7201580577168555,
+        "arc_rmse_mm": 0.7201580577168687,
+        "arc_p95_mm": 1.1494378238963394,
+        "arc_max_mm": 1.6459513760890265
+      },
+      "sensitivity_equal_frame_weights": {
+        "radius_mm": 84.70693283815304,
+        "sweep_deg": -52.41829754709026,
+        "center_base_mm": [
+          -163.57456479304457,
+          -506.92178049625767,
+          375.7159152240132
+        ],
+        "arc_rmse_mm": 0.4940498003541488
+      }
+    },
+    "agreement": {
+      "center_distance_mm": 5.461013711066023,
+      "axis_angle_deg": 1.5032662165305937,
+      "radius_diff_mm": 4.453119342704142,
+      "endpoint_A_B_distance_mm": [
+        0.7513331793295316,
+        0.046504179661898765
+      ]
+    }
+  }
+}

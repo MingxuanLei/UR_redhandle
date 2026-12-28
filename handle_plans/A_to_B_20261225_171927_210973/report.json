@@ -1,0 +1,413 @@
+{
+  "schema": "redhandle.offline.v2.0",
+  "executable": false,
+  "direction": "A_to_B",
+  "scope": "fixed fixture, post-grasp only; nominal UR5e; no collision or contact verification",
+  "created_at": "2026-12-25T17:19:26.441334+08:00",
+  "config": {
+    "mode": "joint_proximal",
+    "duration": 6.0,
+    "interval_ms": 8.0,
+    "speed_limit": 1.0,
+    "accel_limit": 3.0,
+    "jerk_limit": 20.0
+  },
+  "units": "m, rad, s unless indicated. TCP in UR base. 4x4 matrices use column vectors.",
+  "interpolation": "quintic angle; finite differences on the actual uniform time grid",
+  "collision_checked": false,
+  "actual_robot_tested": false,
+  "physical_axis_verified": false,
+  "checks_failed": [],
+  "kinematic_screen_passed": true,
+  "metrics": {
+    "samples": 751,
+    "ik_solved": 751,
+    "interval_ms": 8.0,
+    "tcp_radius_mm": 91.68328323887675,
+    "max_position_error_mm": 9.219025998750583e-09,
+    "max_orientation_error_deg": 1.6210448527626829e-09,
+    "max_constraint_error_mm": 8.430028335769676e-09,
+    "max_joint_step_rad": 0.001985334794210869,
+    "max_abs_q_rad": 2.364440679550171,
+    "max_speed_rad_s": 0.24816679571391376,
+    "max_accel_rad_s2": 0.12867935759208748,
+    "max_jerk_rad_s3": 0.22043290570650192,
+    "min_scaled_singular": 0.35350959299745016,
+    "max_scaled_condition": 6.245993083994494,
+    "tcp_peak_mm_s": 23.725190588370694,
+    "angular_peak_deg_s": 14.826631549336428,
+    "min_q_rad": [
+      -1.9153153906788927,
+      -1.5630793842039832,
+      -2.364440679550171,
+      0.5475717508041412,
+      1.5363190174102783,
+      0.06290023773908615
+    ],
+    "max_q_rad": [
+      -1.6307862440692347,
+      -1.3794291627458115,
+      -2.285604117067812,
+      0.6338665132768277,
+      1.9343712172308822,
+      0.8621445780493442
+    ],
+    "speed_by_joint_rad_s": [
+      0.0934688661117633,
+      0.06216002982984037,
+      0.026249507632229552,
+      0.0398573660683752,
+      0.12877680669379288,
+      0.24816679571391376
+    ],
+    "accel_by_joint_rad_s2": [
+      0.05379387232817834,
+      0.03671353995216009,
+      0.01579723774192132,
+      0.0296406368489599,
+      0.07089731478160388,
+      0.12867935759208748
+    ],
+    "start_q_error_rad": 0.0,
+    "jacobian_scale_m": 0.4
+  },
+  "limits": {
+    "max_position_error_mm": 0.05,
+    "max_orientation_error_deg": 0.05,
+    "max_constraint_error_mm": 0.05,
+    "max_joint_step_rad": 0.08,
+    "max_abs_q_rad": 6.283185307179586,
+    "max_speed_rad_s": 1.0,
+    "max_accel_rad_s2": 3.0,
+    "max_jerk_rad_s3": 20.0,
+    "min_scaled_singular": 0.02
+  },
+  "warnings": [
+    "两个支架编号不同，按人工确认的同一摆放进行离线分析，保留原编号。",
+    "使用普通示教提取 A 位参考，仅分析夹稳之后的切换段。",
+    "活动 TCP 偏置未记录。用 A 帧对齐名义 tool0，仍需独立核对工具定义。",
+    "近端与质心的转角差为 8.82° / 4.97°，不能据此确定机械终点。",
+    "端点剪影长轴与候选转角相差超过 3°，需要独立测量铰轴及机械行程。",
+    "正向与反向近端模型的预测 TCP 终点相差 7.25 mm。"
+  ],
+  "axis": {
+    "selected": "joint_proximal",
+    "models": {
+      "A_to_B_proximal": {
+        "center_mm": [
+          -161.97135783469528,
+          -508.85800178879526,
+          371.7674980194879
+        ],
+        "axis": [
+          -0.013772889807653078,
+          -0.9968062257296092,
+          0.07866165427346265
+        ],
+        "radius_mm": 77.08037611654946,
+        "angle_deg": 46.098914268066345,
+        "tcp_B_mm": [
+          -225.66856257450752,
+          -339.408232900666,
+          425.99520475273727
+        ],
+        "axis_delta_deg": 0.3463553333962151,
+        "endpoint_check_mm": {
+          "proximal": 1.1260643901929408,
+          "centroid": 5.685823094656321
+        },
+        "tcp_B_diff_mm": 0.19239066029297827,
+        "tcp_B_diff_deg": 1.3743115378750357
+      },
+      "B_to_A_proximal": {
+        "center_mm": [
+          -161.83784875746565,
+          -512.171326404762,
+          373.40290078379
+        ],
+        "axis": [
+          -0.037798476383081744,
+          -0.9923018416481335,
+          0.11793358404135822
+        ],
+        "radius_mm": 75.4828541158099,
+        "angle_deg": 47.304204886865975,
+        "tcp_B_mm": [
+          -229.51689952444315,
+          -339.3954951426841,
+          419.8463789757261
+        ],
+        "axis_delta_deg": 2.9783178206268337,
+        "endpoint_check_mm": {
+          "proximal": 0.6279243816017875,
+          "centroid": 4.64428215939474
+        },
+        "tcp_B_diff_mm": 7.21167647298895,
+        "tcp_B_diff_deg": 2.3969945654110982
+      },
+      "joint_proximal": {
+        "center_mm": [
+          -162.57121591885235,
+          -508.34022119352835,
+          373.4049893874522
+        ],
+        "axis": [
+          -0.012592948537152003,
+          -0.997270621760683,
+          0.07275111421965534
+        ],
+        "radius_mm": 75.08894057875739,
+        "angle_deg": 47.44544588395697,
+        "samples": 36,
+        "per_take_circle_rmse_mm": [
+          0.7221326167079564,
+          0.48528616303968497
+        ],
+        "tcp_B_mm": [
+          -225.54407567209634,
+          -339.34096910750236,
+          425.864848473927
+        ],
+        "axis_delta_deg": 0.0,
+        "endpoint_check_mm": {
+          "proximal": 0.862431808064476,
+          "centroid": 4.981025777456373
+        },
+        "tcp_B_diff_mm": 0.0,
+        "tcp_B_diff_deg": 0.0
+      },
+      "A_to_B_centroid": {
+        "center_mm": [
+          -166.557199261679,
+          -504.58039884485675,
+          379.47095261097746
+        ],
+        "axis": [
+          0.001657006045651011,
+          -0.9997783663557426,
+          0.020987436670713948
+        ],
+        "radius_mm": 80.48689083717336,
+        "angle_deg": 54.916677125387324,
+        "tcp_B_mm": [
+          -224.01249661803897,
+          -338.8655997128705,
+          428.30722550418255
+        ],
+        "axis_delta_deg": 3.0798941185972333,
+        "endpoint_check_mm": {
+          "proximal": 3.427800543596908,
+          "centroid": 0.8097592936108394
+        },
+        "tcp_B_diff_mm": 2.921800133154207,
+        "tcp_B_diff_deg": 7.928530355414968
+      },
+      "B_to_A_centroid": {
+        "center_mm": [
+          -163.48154169336988,
+          -506.685089431245,
+          375.4793014725984
+        ],
+        "axis": [
+          -0.009199587283748615,
+          -0.9989510286761212,
+          0.04485766267571286
+        ],
+        "radius_mm": 84.9400101798775,
+        "angle_deg": 52.27551945879289,
+        "tcp_B_mm": [
+          -225.97438433363502,
+          -338.9017645303281,
+          423.9281958743649
+        ],
+        "axis_delta_deg": 1.6128895607291547,
+        "endpoint_check_mm": {
+          "proximal": 4.4641924783498075,
+          "centroid": 0.4066052574771651
+        },
+        "tcp_B_diff_mm": 2.031917689326142,
+        "tcp_B_diff_deg": 5.017395157857345
+      },
+      "joint_centroid": {
+        "center_mm": [
+          -165.03867369807824,
+          -504.53094667204925,
+          377.34460590774995
+        ],
+        "axis": [
+          0.0025501761543251966,
+          -0.9997754859858299,
+          0.02103507127108595
+        ],
+        "radius_mm": 82.76795432731676,
+        "angle_deg": 53.51713904108056,
+        "samples": 36,
+        "per_take_circle_rmse_mm": [
+          0.39190281428578827,
+          0.41276732965456486
+        ],
+        "tcp_B_mm": [
+          -223.87652479321412,
+          -338.9386928951646,
+          427.72219953038376
+        ],
+        "axis_delta_deg": 3.091235372857025,
+        "endpoint_check_mm": {
+          "proximal": 3.9479968309565203,
+          "centroid": 0.4716896013004892
+        },
+        "tcp_B_diff_mm": 2.5283008190472063,
+        "tcp_B_diff_deg": 6.617459356094767
+      }
+    },
+    "shape_sweep_deg": {
+      "A_to_B": 61.35792959102126,
+      "B_to_A": 61.66041698267589
+    },
+    "feature_angle_gaps_deg": [
+      8.817762857320979,
+      4.971314571926918
+    ],
+    "proximal_tcp_disagreement_mm": 7.253820921883518,
+    "feature": "proximal",
+    "source_csv": [
+      {
+        "path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handle_motion_results\\fit_20261225_164347_787873\\A_to_B_trajectory.csv",
+        "sha256": "3877a6d810cd42732e4bfdf31062dc4da1241a005dc968213469fef444229923"
+      },
+      {
+        "path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handle_motion_results\\fit_20261225_164347_787873\\B_to_A_trajectory.csv",
+        "sha256": "a15b27aafdba86bdf1e673ec680b40fc9771655b069bf377d1ad2a684f622673"
+      }
+    ],
+    "observed_endpoints_mm": [
+      [
+        -170.80695405962183,
+        -502.1625712183768,
+        448.6973490626183
+      ],
+      [
+        -223.16388509878522,
+        -504.14210831815683,
+        417.77570160966593
+      ]
+    ],
+    "feature_radius_unit": [
+      -0.10847419209231406,
+      0.07368999370808031,
+      0.991364279403501
+    ],
+    "agreement": {
+      "center_distance_mm": 3.6973621523947067,
+      "axis_angle_deg": 2.6506246477574975,
+      "radius_diff_mm": 1.5975220007395592,
+      "endpoint_A_B_distance_mm": [
+        1.9629530429134054,
+        0.9082338313438797
+      ]
+    }
+  },
+  "identity": {
+    "model": {
+      "path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\handle_motion_results\\fit_20261225_164347_787873\\models.json",
+      "sha256": "947c4ad13bfd3b724476f5d97018041cd0e53ccb982bab17c549607877205d4e"
+    },
+    "teach": {
+      "path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\teach_records\\teach_ordinary_20261225_163524_555873.npz",
+      "sha256": "49d3ad8fbb35c04602744af37cc828e0bd30b73298b2d1184933e0044363330f"
+    },
+    "model_id": "F20261225_164239",
+    "teach_id": "F20261225_163213",
+    "kind": "ordinary",
+    "user_confirmed_pair": true,
+    "duration_s": 14.765999999974156
+  },
+  "grasp": {
+    "path": "D:\\Users\\lmxlegion\\Desktop\\My personal project\\UR_redhandle\\teach_records\\teach_ordinary_20261225_163524_555873.npz",
+    "sha256": "49d3ad8fbb35c04602744af37cc828e0bd30b73298b2d1184933e0044363330f",
+    "state": "A",
+    "fixture_id": "F20261225_163213",
+    "robot_ip": "192.168.3.15",
+    "record_type": "ordinary",
+    "window_s": [
+      14.265999999974156,
+      14.765999999974156
+    ],
+    "sample_count": 63,
+    "method": "tail",
+    "marker_s": null,
+    "reference_index": 1796,
+    "reference_s": 14.375,
+    "robot_timestamp_s": 3893.749,
+    "ur_q_rad": [
+      -1.6307862440692347,
+      -1.3794291627458115,
+      -2.364440679550171,
+      0.5554205614277343,
+      1.5363190174102783,
+      0.06290023773908615
+    ],
+    "gripper_open": 0.18333333333333332,
+    "actual_tcp_m_rad": [
+      -0.1568959511474055,
+      -0.3382391236322053,
+      0.45285165744041667,
+      -0.17474219855260528,
+      -2.249523834518787,
+      2.1563978718951864
+    ],
+    "tcp_offset_m_rad": null,
+    "quality": {
+      "max_gap_s": 0.01600000000325963,
+      "joint_span_rad": 0.00010581314563751221,
+      "opening_span": 0.0,
+      "valid_fraction": 1.0,
+      "tcp_span_mm": 0.04866123695809758,
+      "tcp_rotation_deg": 0.007148122021701887
+    },
+    "notes": [
+      "A 未标记，暂取末段，请确认尚未松开。",
+      "A 无 TCP 偏置记录。"
+    ]
+  },
+  "confirmation": {
+    "same_physical_setup": true,
+    "held_at_A": true,
+    "basis": "operator_confirmed_original_pair_and_tail"
+  },
+  "alignment": {
+    "offset_source": "unknown",
+    "initial_check_reference": "nominal_tool0",
+    "initial_raw_error_mm": 0.7953558684586497,
+    "initial_raw_error_deg": 0.17064341297351376,
+    "local_alignment_tool0_tcp_m": [
+      [
+        0.9999967402992163,
+        -0.00127793312540824,
+        -0.0022104926754028618,
+        -0.0004416260549332113
+      ],
+      [
+        0.0012745424239706262,
+        0.999998010206942,
+        -0.0015346412498288382,
+        -0.0003708960857105592
+      ],
+      [
+        0.0022124494458686354,
+        0.001531818880664929,
+        0.9999963792926282,
+        0.0005477166043679205
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "teach_samples": 300,
+    "aligned_teach_max_mm": 1.1745068491372623,
+    "aligned_teach_max_deg": 0.20070821551435764
+  }
+}
