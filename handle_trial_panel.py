@@ -8,7 +8,7 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QCheckBox, QMessageBox, QFileDialog, QLineEdit, QGroupBox, QSpinBox, QDoubleSpinBox)
+    QComboBox, QCheckBox, QMessageBox, QFileDialog, QLineEdit, QGroupBox, QSpinBox, QDoubleSpinBox)
 from ur_pv import REPLAY_MASTER_PV_VEL_MAX
 from handle_trial import (ROOT, digest, load_candidate, replay_teach, run_trial,
                           MIN_PERCENT, MAX_PERCENT, rotation_steps)
@@ -17,6 +17,7 @@ from handle_fusion import KIND, Task, load_task, generate, timing, DT
 from handle_fused_replay import run_fused, START_TOL, valid_opening
 from handle_retreat import FollowSession
 from handle_static_panel import StaticPanel
+from handle_zero_guide import ZeroGuide
 from handle_autonomous import (AUTO_KIND, RETREATS, OUTPUT, AutonomousTask, generate_auto,
                                load_auto, auto_duration)
 
@@ -119,6 +120,8 @@ class TrialPanel(QWidget):
         self.retreat_info.setWordWrap(True)
         self.retreat_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         right.addWidget(self.retreat_info)
+        self.zero_guide = ZeroGuide(self)
+        left.addWidget(self.zero_guide)
         left.addStretch()
         self.record = QCheckBox("回放时记录六维力、电流和目标力矩（含撤离）")
         self.record.setToolTip("同步读取 TCP 与法兰六维力、J1～J6 电流和目标力矩。仅独立静止采集查询补偿关节力矩。")
@@ -130,6 +133,13 @@ class TrialPanel(QWidget):
         self.zero_ft.setChecked(True)
         self.zero_ft.setToolTip("仅限静止空载、无接触。沿用同一零点或已夹持时请取消勾选。")
         self.zero_ft.toggled.connect(self.refresh)
+        self.experiment = QComboBox()
+        self.experiment.addItems(["真实手柄操作", "动态空载对照"])
+        self.experiment.setToolTip("仅自主任务可选动态空载。实机仍按原轨迹运动和开合夹爪，全程需无接触。")
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("自主任务类型"))
+        mode_row.addWidget(self.experiment, 1)
+        right.addLayout(mode_row)
         right.addWidget(self.record)
         right.addWidget(self.zero_ft)
         right.addWidget(self.directory)
@@ -159,11 +169,20 @@ class TrialPanel(QWidget):
         self.merge.clicked.connect(self.generate_task)
         self.start.clicked.connect(self.execute)
         self.cancel.clicked.connect(self.cancel_job)
+        self.experiment.currentIndexChanged.connect(self._experiment_changed)
         self.record.toggled.connect(self.refresh)
         self.follow.toggled.connect(self.refresh)
         self.choose_dir.clicked.connect(self.select_directory)
         self.open_dir.clicked.connect(self.open_directory)
         self.refresh()
+
+    def _experiment_changed(self, index):
+        if index:
+            self.record.setChecked(True)
+        self.refresh()
+        if isinstance(self.plan, AutonomousTask):
+            self.state.setText("动态空载：原轨迹和夹爪动作不变，请确认整条路径无接触。" if index
+                               else "真实手柄操作：请复核工件初态、松爪条件及撤离间隙。")
 
     def select_directory(self):
         path = QFileDialog.getExistingDirectory(self,"选择保存目录",self.directory.text())
@@ -193,6 +212,8 @@ class TrialPanel(QWidget):
         self.estimate.setText(text)
 
     def clear(self):
+        self.zero_guide.ref = None
+        self.experiment.setCurrentIndex(0)
         self.plan = self.source = self.fingerprint = None
         self.follow.setChecked(False)
         self.session = None
@@ -237,10 +258,16 @@ class TrialPanel(QWidget):
         self.merge.setEnabled(free and not self.w.locked and not c.devices)
         self.merge.setToolTip("离线合并规划关联的普通示教。生成前请释放设备，已有任务可直接加载。")
         self.cancel.setEnabled(active and not self.stop.is_set())
-        self.record.setEnabled(free and not w.locked)
+        self.experiment.setEnabled(auto and free and (not w.locked or getattr(w,'offline',False)))
+        self.zero_guide.setVisible(bool(auto and self.experiment.currentIndex()))
+        if auto and self.experiment.currentIndex():
+            self.zero_guide.update_live(free)
+        if auto and self.experiment.currentIndex():
+            self.start.setText("开始动态空载回放（实机）")
+        self.record.setEnabled(free and not w.locked and not self.experiment.currentIndex())
         self.zero_ft.setEnabled(free and not w.locked)
         self.static.refresh(free)
-        self.directory.setEnabled(self.record.isEnabled())
+        self.directory.setEnabled(free and not w.locked)
         self.choose_dir.setEnabled(self.directory.isEnabled())
         reason = self._playback_block_reason() if self.source and free else ""
         self.start.setEnabled(bool(free and self.source and not reason))
@@ -360,6 +387,8 @@ class TrialPanel(QWidget):
             self.loading = False
             if kind == "loaded":
                 self.source,self.fingerprint,self.plan = value
+                self.zero_guide.ref = None
+                self.experiment.setCurrentIndex(0)
                 if self.plan:
                     record = self.plan.info if isinstance(self.plan,Task) else self.plan.report
                     direction = record["direction"].replace("_to_", " → ")
@@ -419,7 +448,11 @@ class TrialPanel(QWidget):
         if not self.start.isEnabled():
             return
         w = self.w
+        dynamic_free = self.experiment.currentIndex() == 1
         logging = self.record.isChecked()
+        reference = self.zero_guide.ref if dynamic_free else None
+        if dynamic_free and not (logging and isinstance(self.plan, AutonomousTask)):
+            return
         zero_ft = logging and self.zero_ft.isChecked()
         root = Path(self.directory.text().strip()).expanduser()
         if logging and not root.is_absolute():
@@ -449,6 +482,9 @@ class TrialPanel(QWidget):
                 finish_text = (f"自动原位松爪并撤离（{retreat_percent}%），不等待接管。\n"
                                "本次确认表示已核实支架和工具一致、手柄初态正确、无需先卸载，"
                                "并已核查夹指张开和撤离间隙。开度反馈不能证明已脱离。")
+            if dynamic_free:
+                finish_text = (f"夹爪将实际闭合、张开并撤离（{retreat_percent}%）。\n"
+                               "动态空载必须全程无接触。确认工件和障碍物已移出整条路径，人员远离运动范围。\n")
             text = (f"完整任务 · UR {plan.rotation.report['grasp']['robot_ip']}\n"
                     f"示教 {plan.info['teach']}\n"
                     f"将从当前位置 moveJ 到示教第一帧，再接近、闭合夹爪并旋转至预测 {goal} 位。"
@@ -467,6 +503,8 @@ class TrialPanel(QWidget):
         if plan:
             text = f"{start} → {goal}   旋转速度 {percent}%   {self.estimate.text()}\n"+text
         prompt = f"{source.name}\n{text}\n本次不按力或力矩自动停止。"
+        if dynamic_free:
+            prompt = "动态空载对照 · 实机运动，非仿真，强制记录。\n" + self.zero_guide.summary.text() + "\n" + prompt
         if zero_ft:
             prompt += "\n将先执行 UR5e 控制器清零。请确认当前静止、夹爪空载且无外部接触。\n"
         if confirmed_opening is not None:
@@ -477,6 +515,10 @@ class TrialPanel(QWidget):
             return
         self.refresh()
         if not self.start.isEnabled() or self.source != source or percent != self.speed.value():
+            return
+        if dynamic_free and reference is not self.zero_guide.ref:
+            return
+        if dynamic_free != (self.experiment.currentIndex() == 1):
             return
         if logging != self.record.isChecked() or zero_ft != (logging and self.zero_ft.isChecked()):
             return
@@ -505,7 +547,8 @@ class TrialPanel(QWidget):
                 if isinstance(plan,Task):
                     return run_fused(self.c,plan,logging,root,self.stop,self.message.emit,percent,
                                      follow=session, confirmed_empty_opening=confirmed_opening,
-                                     retreat_percent=retreat_percent, zero_ft=zero_ft)
+                                     retreat_percent=retreat_percent, zero_ft=zero_ft, dynamic_free=dynamic_free,
+                                     zero_reference=reference)
                 if plan is None:
                     return replay_teach(self.c,source,fingerprint,params,logging,root,self.stop,self.message.emit,zero_ft=zero_ft)
                 opts = dict(mode="contact",fraction=1.,rotation_percent=percent,confirmed=True,log_wrench=logging)

@@ -67,13 +67,23 @@ class ForcePanel(QWidget):
         self.source.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         row(controls, self.source, button("选择目录…", self.browse), button("刷新", self.scan))
         self.kind = QComboBox()
-        self.kind.addItems(["全部实验", "仅静止空载", "仅回放及其他记录"])
+        self.kind.addItems(["全部实验", "仅静止空载", "仅回放及其他记录", "动态空载与接触对照"])
+        self.kind.setToolTip("同时勾选同方向、同任务、同速度的空载和接触日志。首条匹配空载作基准，其余空载用于验证。")
         self.kind.currentIndexChanged.connect(self.scan)
         controls.addWidget(self.kind)
         self.files = QListWidget()
         self.files.setMinimumWidth(255)
         self.files.setMinimumHeight(65)
         controls.addWidget(self.files, 1)
+        self.overrides = {}
+        self.role = QComboBox()
+        self.role.addItem("按日志识别",None)
+        self.role.addItem("真实接触","contact")
+        self.role.addItem("动态空载",analysis.dynamic.FREE)
+        self.role.setToolTip("只修改高亮行的本次分析类型，刷新保留，关闭程序后重置。")
+        self.files.currentItemChanged.connect(self.show_role)
+        self.role.currentIndexChanged.connect(self.assign_role)
+        row(controls,QLabel("当前行类型"),self.role)
         self.repair = QCheckBox("孤立尖峰插值")
         self.repair.setChecked(True)
         self.repair.setToolTip("只在分析副本中插值。取消后仍标记候选，三点中值、低通独立设置。")
@@ -178,8 +188,38 @@ class ForcePanel(QWidget):
             self.root = Path(folder)
             self.scan()
 
+    def show_role(self,*_):
+        item = self.files.currentItem()
+        with QSignalBlocker(self.role):
+            self.role.setEnabled(bool(item and item.data(Qt.UserRole+1)))
+            value = self.overrides.get(item.data(Qt.UserRole)) if item else None
+            self.role.setCurrentIndex(self.role.findData(value) if value else 0)
+
+    def assign_role(self,*_):
+        item = self.files.currentItem()
+        if not item or not item.data(Qt.UserRole+1):
+            return
+        path = item.data(Qt.UserRole)
+        value = self.role.currentData()
+        if value:
+            self.overrides[path] = value
+        else:
+            self.overrides.pop(path,None)
+        self.render_file(item)
+        self.invalidate()
+
+    def render_file(self,item):
+        path = item.data(Qt.UserRole)
+        value = self.overrides.get(path)
+        d = item.data(Qt.UserRole+2)
+        if value and item.data(Qt.UserRole+1):
+            d = "手动·"+analysis.direction(dict(mode=analysis.dynamic.AUTO,experiment_type=value,
+                                                direction=item.data(Qt.UserRole+3)))
+        item.setText(d+"   "+item.data(Qt.UserRole+4))
+        item.setToolTip(path+"\n原始类型  "+item.data(Qt.UserRole+2))
+
     def scan(self):
-        self.relative.setEnabled(self.kind.currentIndex() != 1)
+        self.relative.setEnabled(self.kind.currentIndex() not in (1,3))
         if not self.relative.isEnabled():
             self.relative.setChecked(False)
         self.source.setText(self.root.name)
@@ -191,24 +231,34 @@ class ForcePanel(QWidget):
             self.files.clear()
             for p in paths:
                 try:
-                    d = analysis.direction(json.loads(analysis.read_json(p.with_suffix(".json"))))
+                    meta = json.loads(analysis.read_json(p.with_suffix(".json")))
+                    d = analysis.direction(meta)
                 except (OSError, ValueError, AttributeError):
                     d = "待检查"
+                    meta = {}
+                if self.kind.currentIndex() == 3 and not analysis.dynamic.kind(meta):
+                    continue
                 static = d == "静止空载"
                 if (self.kind.currentIndex() == 1 and not static) or (self.kind.currentIndex() == 2 and static):
                     continue
                 label = p.parent.name.removeprefix('static_' if static else 'fused_')
-                item = QListWidgetItem(f"{d}   {label}")
-                item.setToolTip(str(p))
-                item.setData(Qt.UserRole, str(p))
+                item = QListWidgetItem()
+                item.setData(Qt.UserRole,str(p))
+                item.setData(Qt.UserRole+1,meta.get("mode")==analysis.dynamic.AUTO)
+                item.setData(Qt.UserRole+2,d)
+                item.setData(Qt.UserRole+3,meta.get("direction"))
+                item.setData(Qt.UserRole+4,label)
+                self.render_file(item)
                 item.setCheckState(Qt.Checked)
                 self.files.addItem(item)
+        self.files.setCurrentRow(0)
+        self.show_role()
         self.invalidate()
         if not self.files.count():
             self.message.setText("当前筛选条件下没有实验。请切换类别或选择第五栏保存日志的目录。")
 
     def analyze(self):
-        self.begin(analysis.batch, self.selected(), cutoff=self.cutoff.value(),
+        self.begin(analysis.batch, self.selected(), overrides=self.overrides.copy(), cutoff=self.cutoff.value(),
                    repair=self.repair.isChecked(), factor=self.factor.value(),
                    median3=self.median.isChecked(), relative=self.relative.isChecked())
 
@@ -246,9 +296,19 @@ class ForcePanel(QWidget):
         with QSignalBlocker(self.group):
             self.group.clear()
             self.group.addItems([r.label.replace("  fused_", "  ") for r in self.runs])
+        paired = [i for i,r in enumerate(self.runs)
+                  if r.report.get("background",{}).get("role") in ("contact","validation")]
+        if paired:
+            with QSignalBlocker(self.group):
+                self.group.setCurrentIndex(paired[0])
         self.select_run()
+        if paired:
+            self.view.setCurrentIndex(self.view.findData("background"))
         self.save.setEnabled(True)
         text = f"分析完成，共 {len(self.runs)} 组。"
+        models = sum(r.report.get("background",{}).get("role") == "reference" for r in self.runs)
+        if models:
+            text += f"背景模型 {models} 个，识别 {sum('operation' in r.report for r in self.runs)} 组。"
         if failures:
             text += f"跳过 {len(failures)} 组，请查看日志。"
             self.log.emit("[六维力] " + "\n".join(failures))
@@ -385,5 +445,27 @@ class ForcePanel(QWidget):
             fit = a["flange"]
             text = ("全程法兰力中位数 " + ", ".join(f"{v:.2f}" for v in fit["median"][:3]) +
                     " N。仅检查坐标变换与信号一致性，不能据此修改工具质量。")
+        bg = r.report.get("background")
+        if bg:
+            text = bg["message"] + " 仅旋转段，按指令角对齐。" + (
+                "" if key.startswith("background") else " " + text)
+        if key == "free_validation":
+            text = bg["message"] + " 左列为空载实测，右列为独立空载减首组。降幅为负表示残差增大。"
+        if key == "directional_models":
+            refs = charts.references(self.runs)
+            text = "各基准按自身指令进度建模。 " + "  ".join(
+                f"{i} · {ref.path.parent.name}" for i,ref in enumerate(refs,1))
+        elif key == "software_zero":
+            m = r.report["compensation_rms"][0]
+            radial = (f'径向 RMS {m["direct"]["Fr_N"]:.3f} → {m["software"]["Fr_N"]:.3f} N。'
+                      if "Fr_N" in m["direct"] else "")
+            text = (f'旋转合力 RMS，直接 {m["direct"]["F_N"]:.3f} N，校正后 {m["software"]["F_N"]:.3f} N。'
+                    f"{radial}假定末段张爪无接触，接触力变小不代表更准确。")
+        elif key == "operation_states":
+            pieces = [f'{s["start_deg"]:.1f}°–{s["end_deg"]:.1f}°'
+                      for s in r.report["operation"]["segments"] if s["code"] == 4]
+            text = "直接补偿 · 切向阻力候选 " + ("、".join(pieces) or "未检出") + "。仅供复核，不判定锁紧或滑移。"
+        if r.report.get("type_override") and key != "directional_models":
+            text = "本次手动分类 · " + text
         self.hint.setText(" ".join(r.report["notes"] + [text]) + "\n" + caption(r.report)
                           + "  ·  悬停上方帧数查看工具参数")

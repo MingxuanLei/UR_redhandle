@@ -24,6 +24,13 @@ def optional(obj, name, size=6):
     return None
 
 
+def compare_value(target, actual):
+    if target is None or actual is None:
+        return "未知"
+    a,b = np.asarray(target,float),np.asarray(actual,float)
+    return "一致" if a.shape == b.shape and np.allclose(a,b,rtol=0,atol=1e-6) else "不同"
+
+
 def tool_info(meta, rx, control=None):
     """One snapshot before recording, never call from a servo loop."""
     offset = optional(control, "getTCPOffset")

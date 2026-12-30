@@ -21,12 +21,13 @@ def valid_opening(value):
 
 
 def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCENT, follow=None,
-              *, confirmed_empty_opening=None, retreat_percent=DEFAULT_RETREAT, zero_ft=False):
+              *, confirmed_empty_opening=None, retreat_percent=DEFAULT_RETREAT, zero_ft=False, dynamic_free=False, zero_reference=None):
     """Only an explicit empty-gripper confirmation can authorize an opening command before moveJ."""
     require(not c.demo and not c.active and not c.saving and not c.halt.is_set(), "设备忙或已停止。")
     task.verify()
     require(c.ur.ip == task.rotation.report["grasp"]["robot_ip"], "UR 地址与示教不一致。")
     auto = isinstance(task, AutonomousTask)
+    require(not dynamic_free or (auto and logging), "动态空载需要自主任务和力觉记录。")
     if auto:
         a, timing = auto_playback(task, rotation_percent, retreat_percent)
     else:
@@ -39,7 +40,8 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
     start, goal = direction.split("_to_")
     at_grasp, rotate = timing["grasp_index"], timing["rotation_start"]
     ctl = c.ur.rtde_c
-    folder = Path(root)/datetime.now().strftime("fused_%Y%m%d_%H%M%S_%f")
+    prefix = "free_" if dynamic_free else "fused_"
+    folder = Path(root)/datetime.now().strftime(prefix+"%Y%m%d_%H%M%S_%f")
     meta = dict(mode="fused", direction=direction, start_state=start, target_state=goal, source=str(task.path), sha256=task.sha,
                 fixture=c.fixture_id, ip=c.ur.ip, task=task.info, playback=timing, result="未完成", sent=0,
                 phases={"-2":"open_in_place","-1":"moveJ","0":"grasp","1":start+"_check","2":"rotation","3":"end"},
@@ -47,7 +49,8 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
     rotation_end = timing.get("rotation_end",len(q)-1)
     depart = timing.get("retreat_start")
     if auto:
-        meta["mode"] = "autonomous_v2_5"
+        meta.update(mode="autonomous_v2_5", experiment_type="dynamic_free" if dynamic_free else "contact",
+                    completed=False, zero_requested=bool(zero_ft))
         meta["phases"].update({"3":"settle","4":"release","5":"retreat"})
     rows = []
     if logging:
@@ -296,6 +299,10 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
         send(("status",f"预检完成，用时 {meta['precheck_s']:.2f} 秒。"))
         if logging:
             multi.tool_info(meta, getattr(c.ur, "rtde_r", None), ctl)
+            if dynamic_free and zero_reference:
+                status = multi.compare_value(zero_reference["offset"],meta["tcp_offset_m_rad"])
+                meta["zero_reference"] = dict(zero_reference, tcp_check=status)
+                send(("status", "清零参考 · TCP 偏置"+status+"，实验对照信息已记录。"))
             guard()
             c.check_motion()
         if logging and zero_ft:
@@ -368,6 +375,8 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
             result = ("撤离轨迹已保存" if follow.record_trajectory else
                       "撤离段仅保存多源力觉" if logging else "未记录撤离数据")
             meta["result"] = f"人工遥操作已停止，{result}。"
+        if dynamic_free:
+            meta["result"] = f"{start} → {goal} 动态空载回放完成，请核实全程无接触。"
         success = True
         return True
     except InterruptedError as exc:
@@ -390,6 +399,8 @@ def run_fused(c, task, logging, root, stop, send, rotation_percent=DEFAULT_PERCE
             raise
         finally:
             if logging:
+                if auto:
+                    meta["completed"] = bool(success and not meta.get("failed"))
                 save(folder,meta,rows)
             if not meta.get("failed"):
                 send(("result",meta["result"]))

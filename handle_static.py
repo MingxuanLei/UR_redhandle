@@ -1,6 +1,7 @@
 """V2.7.1 静止空载记录、姿态与质量计算。只依赖数值库，接收器由调用方提供。"""
 from datetime import datetime
 from pathlib import Path
+from collections import deque
 import json
 import re
 import time
@@ -35,6 +36,9 @@ def references(path):
         raise ValueError("请选择包含方向和完整旋转段的双向任务日志。")
     with np.load(path, allow_pickle=False) as src:
         phase = src["phase"]
+        opening = src.get("opening")
+        if opening is not None and opening.shape != phase.shape:
+            opening = None
         tcp = src["tcp"]
         angle = np.rad2deg(src["theta_ref_rad"])
         stamp = src["robot_s"]
@@ -55,11 +59,51 @@ def references(path):
     for j, i in enumerate(points):
         if not np.isfinite(tcp[i]).all() or tcp[i].shape != (6,):
             raise ValueError("参考姿态缺失。")
-        result.append(dict(label=direction.replace("_to_", "")+f"{j+1:02d}",
+        gap = float(opening[i]) if opening is not None else np.nan
+        result.append(dict(opening=gap if 0 <= gap <= 1 else None,
+                           label=direction.replace("_to_", "")+f"{j+1:02d}",
                            progress_deg=float(angle[i]) if j in (1,2,3) else (0. if not j else travel),
                            source=str(path), row=int(i), time_s=float(stamp[i]-stamp[0]),
                            rotvec_rad=tcp[i, 3:].tolist()))
     return result
+
+
+class PosePreview:
+    """Short rolling screen of sampled feedback, never an authorization to move."""
+    def __init__(self):
+        self.frames = deque(maxlen=100)
+        self.last_host = self.last_stamp = None
+
+    def reset(self):
+        self.frames.clear()
+        self.last_host = self.last_stamp = None
+
+    def update(self, stamp, tcp, qd, speed, opening, now):
+        if not np.isfinite(stamp) or not np.isfinite([*tcp, *qd, *speed]).all():
+            self.reset()
+            return "反馈无效"
+        if self.last_stamp is not None:
+            dt = stamp - self.last_stamp
+            if dt <= 0 or dt > .5 or now - self.last_host > .5:
+                self.reset()
+                if dt <= 0:
+                    self.last_stamp, self.last_host = stamp, now
+                    return "反馈未更新"
+        self.last_stamp, self.last_host = stamp, now
+        if (max(map(abs, qd)) > QD_LIMIT or np.linalg.norm(speed[:3]) > .001
+                or np.linalg.norm(speed[3:]) > .01):
+            self.frames.clear()
+            return "运动中"
+        self.frames.append((stamp, tcp, qd, np.nan if opening is None else opening))
+        while len(self.frames) > 1 and stamp - self.frames[1][0] >= 1.:
+            self.frames.popleft()
+        if stamp - self.frames[0][0] < 1.:
+            return "等待停稳"
+        _, poses, velocities, gaps = zip(*self.frames)
+        stats, _ = pose_stats(np.asarray(poses), np.asarray(velocities), np.asarray(gaps))
+        if stats["motion_flag"]:
+            return "位姿或开度变化"
+        return "已静止" if stats["opening_frames"] == len(gaps) else "机械臂静止·夹爪待核实"
 
 
 def pose_stats(tcp, qd, opening, reference=None):

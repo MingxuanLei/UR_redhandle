@@ -22,6 +22,18 @@ GRAY = "#8496a6"
 
 def views(run, runs):
     items = BASIC.copy()
+    if "comp_Fx_N" in run.data:
+        items["background"] = "动态空载与六维力补偿"
+        if "comp_Ft_N" in run.data:
+            items["background_projection"] = "补偿后机构力与力矩"
+    if references(runs):
+        items["directional_models"] = "方向背景模型"
+    if "soft_comp_Fx_N" in run.data:
+        items["software_zero"] = "软件零偏校正对比"
+    if "operation" in run.report:
+        items["operation_states"] = "操作状态识别"
+    if run.report.get("background",{}).get("repeatability"):
+        items["free_validation"] = "空载重复性与补偿验证"
     valid = run.report["multi"]["valid"]
     if not valid["wrench_raw"]:
         items.pop("flange")
@@ -44,6 +56,18 @@ def views(run, runs):
 
 def draw(fig, key, run, runs, phase=None):
     fig.clear()
+    if key == "directional_models":
+        return draw_models(fig,references(runs))
+    if key == "software_zero":
+        return draw_zero(fig,run)
+    if key == "operation_states":
+        return draw_operation(fig,run)
+    if key == "free_validation":
+        draw_validation(fig,run,runs)
+        return
+    if key in ("background", "background_projection"):
+        draw_background(fig,run,key == "background_projection")
+        return
     if key == COMPARE:
         run = next(r for r in runs if not r.report.get("static"))
     d = run.data
@@ -289,6 +313,26 @@ def draw(fig, key, run, runs, phase=None):
         axs[0].legend(ncol=2)
 
 
+def draw_background(fig,run,projected):
+    from handle_dynamic_background import CHANNELS, PROJECTED
+    d, summary = run.data, run.report["background"]
+    x = d["progress_deg"][run.rotation]
+    validation = summary["role"] == "validation"
+    fig.suptitle(("独立空载验证" if validation else "接触力估计") + "   |   "+run.label,fontsize=10)
+    axes = fig.subplots(2 if projected else 3,2,sharex=True,squeeze=False)
+    keys = PROJECTED if projected else [CHANNELS[i] for i in (0,3,1,4,2,5)]
+    for ax,k in zip(axes.flat,keys):
+        y = d[k][run.rotation]
+        out = d["comp_"+k][run.rotation]
+        ax.plot(x,y,color=BLUE,lw=1,label="处理后实测")
+        ax.plot(x,y-out if projected else d["bg_"+k][run.rotation],color=ORANGE,lw=1,label="动态空载")
+        ax.plot(x,out,color=TEAL,lw=1.35,label="空载残差" if validation else "补偿后")
+        ax.set_ylabel(k.split("_")[0]+" ("+("N·m" if k.endswith("Nm") else "N")+")")
+        ax.grid(alpha=.2)
+    axes[0,0].legend(ncol=3,fontsize=8)
+    fig.supxlabel("从本方向起点计的参考进度 (°)",fontsize=10)
+
+
 def compare_static(fig, runs):
     from handle_force_analysis import pose_table
     rows = pose_table(runs)
@@ -321,14 +365,126 @@ def compare_static(fig, runs):
     axs[1].set_xlabel("实验序号与名称   ·   相对首组的姿态角差 / 夹爪开度")
 
 
+def draw_validation(fig,run,runs):
+    from handle_dynamic_background import CHANNELS, curve
+    info = run.report["background"]["repeatability"]
+    group = {str(r.path):r for r in runs}
+    axes = fig.subplots(2,2,sharex=True)
+    for index,path in enumerate(info["trials"]):
+        r = group[path]
+        x,original = curve(r)
+        residual = None if not index else np.column_stack([r.data["comp_"+k][r.rotation] for k in CHANNELS])
+        for j,sl in enumerate((slice(0,3),slice(3,6))):
+            for col,w in enumerate((original,residual)):
+                if w is not None:
+                    axes[j,col].plot(x,np.linalg.norm(w[:,sl],axis=1),
+                                     color=COLORS[index%len(COLORS)],lw=1.2,
+                                     label="基准" if not index else f"验证 {index}")
+    for j,unit in enumerate(("合力 (N)","合力矩 (N·m)")):
+        for ax in axes[j]:
+            ax.grid(alpha=.25)
+            ax.set_ylabel(unit)
+            ax.set_ylim(bottom=0)
+    for ax,title in zip(axes[0],("实测","补偿残差")):
+        ax.set_title(title)
+        ax.legend(fontsize=8,ncol=2)
+    for ax in axes[1]:
+        ax.set_xlabel("参考旋转进度 (°)")
+    fig.suptitle(f'空载重复性 · {info["count"]} 组 · {run.report["direction"]}')
+
+
+
+def draw_models(fig, refs):
+    from handle_dynamic_background import model, CHANNELS
+    axes = fig.subplots(3, 2, sharex=True)
+    for i, ref in enumerate(refs):
+        x, y = model(ref)
+        direction = ref.report["direction"].replace("_to_", " → ")
+        for j, ax in enumerate(axes.T.flat):
+            ax.plot(x,y[:,j],label=f"{i+1}  {direction}",color=COLORS[i%len(COLORS)],lw=1.35)
+            ax.set_ylabel(CHANNELS[j].replace("_"," / "))
+    axes[0,0].legend(fontsize=8,ncol=2)
+    for ax in axes[-1]:
+        ax.set_xlabel("各自起点的指令转角 (°)")
+    fig.suptitle("动态空载背景模型  ·  基系六通道，按任务和方向独立建模")
+
+
+def draw_zero(fig, run):
+    from handle_force_operation import matrix
+    axes = fig.subplots(2,2,gridspec_kw={"width_ratios":[1.55,1]})
+    x = run.data["progress_deg"]
+    rows = run.report["compensation_rms"]
+    pos = np.arange(len(rows))
+    labels = {"rotation":"旋转","approach":"接近","retreat":"撤离"}
+    for i, (unit,key) in enumerate((("合力 (N)","F_N"),("合力矩 (N·m)","M_Nm"))):
+        ax, bar = axes[i]
+        for j,(prefix,method,name,color) in enumerate((
+                ("","filtered","滤波原值",GRAY),("comp_","direct","直接补偿",BLUE),
+                ("soft_comp_","software","软件校正后补偿",ORANGE))):
+            values = matrix(run,prefix)[:,3*i:3*i+3]
+            ax.plot(x,np.linalg.norm(values,axis=1),color=color,label=name,lw=1.4)
+            bar.bar(pos+.25*(j-1),[m[method][key] for m in rows],width=.24,color=color)
+        ax.set_ylabel(unit)
+        bar.set_xticks(pos,[labels[m["window"]] for m in rows])
+    axes[0,0].legend(fontsize=8,ncol=3)
+    axes[0,1].set_title("各窗口 RMS")
+    axes[1,0].set_xlabel("旋转指令进度 (°)")
+    axes[1,1].set_xlabel("接近、撤离为张爪对照窗口")
+    fig.suptitle(run.report["direction"].replace("_to_"," → ")+"    软件零偏对比  ·  撤离末段估计，仅离线")
+
+
+def draw_operation(fig, run):
+    from handle_force_operation import STATES
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import Patch
+    d, op = run.data, run.report["operation"]
+    ids = np.isfinite(d["operation_code"])
+    x = d["progress_deg"][ids]
+    code = d["operation_code"][ids].astype(int)
+    a,b,c = fig.subplots(3,1,sharex=True,gridspec_kw={"height_ratios":[3,2,.45]})
+    for label, channel, color in zip(("切向","径向","轴向"),("Ft_N","Fr_N","Fa_N"),COLORS):
+        a.plot(x,d["comp_"+channel][ids],label=label,color=color)
+    a.set_ylabel("补偿力 (N)")
+    a.legend(ncol=3,fontsize=8)
+    b.plot(x,d["comp_tau_Nm"][ids],color=RED)
+    b.set_ylabel("铰轴力矩 (N·m)")
+    for ax in (a,b):
+        ax.axhline(0,color=GRAY,lw=.6)
+        ax.axvline(op["peak_at_deg"],color=RED,ls="--",lw=1)
+    colors = ["#c5dae7","#dddddd",ORANGE,TEAL,RED]
+    edges = np.r_[x[0],(x[1:]+x[:-1])/2,x[-1]]
+    c.pcolormesh(edges,[0,1],code[None,:],cmap=ListedColormap(colors),vmin=0,vmax=4)
+    c.set_yticks([])
+    c.set_xlim(x[0],x[-1])
+    c.set_xlabel("旋转指令进度 (°)")
+    c.legend(handles=[Patch(color=color,label=label) for color,label in zip(colors,STATES)],
+             loc="upper center",bbox_to_anchor=(.5,-1.75),ncol=5,fontsize=8)
+    fig.suptitle(run.report["direction"].replace("_to_"," → ")+
+                 f"    旋转载荷状态  ·  铰轴力矩绝对峰值处 {op['peak_at_deg']:.2f}°，{op['tau_Nm']:+.4f} N·m")
+
+
+def references(runs):
+    return [r for r in runs if r.report.get("background",{}).get("role") == "reference"]
+
+
 def save_charts(folder, runs):
     with style():
         keys = views(runs[0], runs)
         for key in keys:
-            if len(runs)>1 and key not in (COMPARE, POSES):
+            if key=="free_validation":
+                continue
+            if len(runs)>1 and key not in (COMPARE, POSES, "directional_models"):
                 continue
             fig = Figure(figsize=(10.5, 6), layout="constrained")
             FigureCanvasAgg(fig)
             draw(fig, key, runs[0], runs)
             fig.savefig(folder/(key+".png"), dpi=180)
             fig.clear()
+        for i,r in enumerate(runs,1):
+            entry = r.report.get("background",{})
+            if entry.get("role")=="reference" and entry.get("repeatability") and len(runs)>1:
+                fig = Figure(figsize=(11,6),layout="constrained")
+                FigureCanvasAgg(fig)
+                draw_validation(fig,r,runs)
+                fig.savefig(folder/f"free_validation_{i:02d}.png",dpi=180)
+                fig.clear()

@@ -11,6 +11,8 @@ import numpy as np
 from handle_force_filter import process
 import handle_force_diagnostics as diagnostics
 import handle_force_spikes as spikes
+import handle_dynamic_background as dynamic
+import handle_force_operation as operation
 from handle_force_geometry import ROOT, geometry
 from handle_static import MODE, static_summary, angle_difference
 
@@ -28,7 +30,8 @@ def read_json(path):
 def direction(meta):
     if meta.get("mode") == MODE:
         return "静止空载"
-    return {"A_to_B": "A → B", "B_to_A": "B → A"}.get(meta.get("direction"), "未标方向")
+    name = {"A_to_B": "A → B", "B_to_A": "B → A"}.get(meta.get("direction"), "未标方向")
+    return (dynamic.label(meta)+" "+name).strip()
 
 
 @dataclass
@@ -37,6 +40,7 @@ class Trial:
     data: dict
     stats: list
     report: dict
+    background: dict | None = None
 
     @property
     def label(self):
@@ -59,7 +63,7 @@ def metrics(t, w):
     return result
 
 
-def analyze(path, cutoff=4., median3=True, relative=False, repair=True, factor=6.):
+def analyze(path, cutoff=4., median3=True, relative=False, repair=True, factor=6., override=None):
     path = Path(path).resolve()
     if path.is_dir():
         path = path / "trial.npz"
@@ -81,7 +85,7 @@ def analyze(path, cutoff=4., median3=True, relative=False, repair=True, factor=6
         if meta.get("samples", size) != size:
             raise ValueError("trial.json 样本数与 NPZ 不一致，请检查是否来自同一次实验。")
         aux = {}
-        for k in ("phase", "host_s", "opening", "opening_target", "tcp", "tcp_target", "theta_ref_rad", "qd_rad_s"):
+        for k in ("phase", "host_s", "opening", "opening_target", "tcp", "tcp_target", "theta_ref_rad", "qd_rad_s", "reference_s"):
             if k in src:
                 a = np.asarray(src[k], float)
                 if a.shape != ((size, 6) if k.startswith("tcp") or k == "qd_rad_s" else (size,)):
@@ -160,7 +164,7 @@ def analyze(path, cutoff=4., median3=True, relative=False, repair=True, factor=6
     result = meta.get("result", "未知")
     if "未完成" in result or "失败" in result or "中止" in result:
         notes.append(f"非完整记录，{result}")
-    report = dict(schema="force_analysis_v2.7.4", adaptive=adaptive, source=str(path), static=summary,
+    report = dict(schema="force_analysis_v2.8", adaptive=adaptive, source=str(path), static=summary,
                   sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                   direction=meta.get("direction"), mode=meta.get("mode"), result=result,
                   samples=size, duration_s=float(t[-1]), quality=qc, geometry=info,
@@ -170,18 +174,36 @@ def analyze(path, cutoff=4., median3=True, relative=False, repair=True, factor=6
                   "阶段 1 可能已承载。8 N 仅用于标记。时间匹配仅供离线诊断。",
                   notes=notes, statistics=stats)
     report["multi"] = diagnostics.diagnostics(meta, aux, raw, data, COMPONENTS)
-    return Trial(path, data, stats, report)
+    if meta.get("experiment_type"):
+        report["experiment_type"] = meta["experiment_type"]
+    if override is not None:
+        if not dynamic.kind(meta) or override not in ("contact",dynamic.FREE):
+            raise ValueError("仅完整自主任务可指定接触或动态空载")
+        report["original_type"] = dynamic.kind(meta)
+        report["experiment_type"] = override
+        report["type_override"] = True
+        # Preserve legacy completion evidence before changing its role.
+        meta = dict(meta, experiment_type=override, completed=dynamic.finished(meta))
+    background = dynamic.prepare(meta, aux, data, report["settings"])
+    if background and "key" in background:
+        background["aux"] = aux
+    return Trial(path, data, stats, report, background)
 
 
-def batch(paths, **settings):
+def batch(paths, overrides=None, **settings):
+    roles = {Path(k).resolve(): v for k,v in (overrides or {}).items()}
     runs, failures = [], []
     for path in paths:
         try:
-            runs.append(analyze(path, **settings))
+            p = Path(path).resolve()
+            runs.append(analyze(p, override=roles.get(p/'trial.npz' if p.is_dir() else p), **settings))
         except Exception as exc:
             failures.append(f"{Path(path).parent.name} / {Path(path).name}  {exc}")
     if not runs:
         raise ValueError("\n".join(failures) or "请至少勾选一组实验。")
+    dynamic.pair(runs)
+    dynamic.repeatability(runs)
+    operation.analyze(runs)
     return runs, failures
 
 
@@ -225,6 +247,8 @@ def export(runs, root=OUTPUT):
     from handle_force_charts import save_charts
     folder = Path(root) / datetime.now().strftime("analysis_%Y%m%d_%H%M%S_%f")
     folder.mkdir(parents=True, exist_ok=False)
+    dynamic.export(folder, runs, save_rows)
+    operation.export(folder, runs, save_rows)
     table = []
     for i, run in enumerate(runs, 1):
         sub = folder / f"{i:02d}_{run.path.parent.name}"

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""UR5e 红色手柄工作站 V2.7.4。--offline 开放本地规划和分析，--preview-only 只开放相机预览。"""
+"""UR5e 红色手柄工作站 V2.8。--offline 开放本地规划和分析，--preview-only 只开放相机预览。"""
 from __future__ import annotations
 
 import sys
@@ -122,7 +122,7 @@ class Workstation(PVWorkstation):
         if self.offline and not self.locked:
             raise ValueError("离线规划必须禁用真实设备。")
         self.setWindowTitle(
-            "红色手柄工作站  V2.7.4   |   UR5e  ·  D435i"
+            "红色手柄工作站  V2.8   |   UR5e  ·  D435i"
             + (
                 "    【离线规划，设备禁用】"
                 if self.offline
@@ -449,7 +449,11 @@ class Workstation(PVWorkstation):
             can_switch and not busy and not planning and (self.offline or not self.locked)))
         self.main_tabs.setTabToolTip(5, "只读本地日志。请先关闭相机、释放设备，或以 --offline 启动。")
         testing = self.worker_running and self.job in (self.trial.job, self.trial.static.job)
-        self.main_tabs.setTabEnabled(4, testing or self.trial.loading or (
+        # During teleoperation the fifth tab is a monitor only. TrialPanel keeps
+        # playback, zeroing and recording locked while the coordinator is active.
+        monitor = (idle and c.teleop_running and not c.replay_running and not planning
+                   and not self.locked and (not busy or self.vision.previewing))
+        self.main_tabs.setTabEnabled(4, monitor or testing or self.job == self.trial.static.gap_job or self.trial.loading or (
             free and not planning and not busy and (not self.locked or self.offline)))
         self.trial.refresh()
         self._sync_capture(free, planning)
@@ -509,8 +513,9 @@ class Workstation(PVWorkstation):
                     "仅六维力" if session.logging else "停止")
             self.connection_label.setText(self.connection_label.text().replace("记录：停止", "记录：" + mode))
         c = self.coordinator
-        if c.ur.connected and not self.worker_running and not c.halt.is_set():
-            stamp, _, _, pose, speed, force = feedback(c.ur.rtde_r)
+        if c.ur.connected and (not self.worker_running or self.job == self.trial.static.gap_job) and not c.halt.is_set():
+            stamp, _, qd, pose, speed, force = feedback(c.ur.rtde_r)
+            self.trial.static.preview(stamp, pose, qd, speed)
             self.tcp_live.setText(
                 f"控制器时间 {stamp:.3f} s     缺失值显示为 nan\n"
                 f"TCP 位姿（m / rad）    {vec(pose,5)}\n"
@@ -518,7 +523,11 @@ class Workstation(PVWorkstation):
                 f"六维力（N / N·m）    {vec(force,2)}"
             )
         else:
+            if not (self.worker_running and self.job == self.trial.static.job):
+                self.trial.static.clear_preview()
             self.tcp_live.setText("等待遥操作侧 RTDE 接收数据。")
+        if self.trial.experiment.currentIndex() and not self.trial.zero_guide.isHidden():
+            self.trial.zero_guide.update_values()
         if c.loaded_trajectory_path:
             self.record_file_label.setText("普通回放文件：" + Path(c.loaded_trajectory_path).name)
         if c.recording:
